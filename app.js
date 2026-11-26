@@ -68,6 +68,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
 
   /* ---------- constantes ---------- */
   const H = window.Hub;
+  const E = window.Esportes;
   const notionLink = () => (S.integ && S.integ.notion && S.integ.notion.pagina_url) || 'https://www.notion.so';
   const GRUPOS_BASE = ['Braço', 'Peito', 'Perna', 'Costas', 'Ombro'];
   const GCOR = { 'Braço': '--g-braco', 'Peito': '--g-peito', 'Perna': '--g-perna', 'Costas': '--g-costas', 'Ombro': '--g-ombro', 'Extensores torácicos': '--g-ext' };
@@ -84,7 +85,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     treinos: new Map(), fichas: new Map(), corridas: new Map(), refeicoes: new Map(), agua: new Map(), pesos: new Map(), medidas: new Map(), testes: new Map(), alimentos: new Map(),
     perfil: {}, metas: { ...DEF_METAS }, metasSalvas: false, sync: {}, syncExists: false,
     tab: 'painel', calMes: todayIso().slice(0, 7), diaSel: todayIso(), fichaGrupo: null, histGrupo: 'todos', histAll: false, runMes: 'todos', foodDate: todayIso(),
-    tForm: null, growth: null, busy: {}, cx: {}, dirty: {}, _sess: null,
+    tForm: null, growth: null, busy: {}, cx: {}, dirty: {}, _sess: null, _cdia: null, ativMod: 'todas', ativTodas: false, rMod: 'corrida', rRpe: null, modsMais: false, stravaProg: '',
     mcp: undefined, sample: undefined, sampleLimits: null, autoDone: false,
     edit: {}, tPend: new Set(), rtRemoto: false, lsOk: null, navegou: false, hojeIni: todayIso(),
     integ: null, amigo: null, meu: null, rank: { p: 'semana', dados: null, carregando: false, erro: '' }, membros: null,
@@ -145,7 +146,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
   }
   function rascunhoDoc(F) {
     return {
-      v: 1, id: F.id, data: str(F.data), grupo: F.grupo, dur: str(F.dur), obs: str(F.obs), dataManual: !!F.dataManual, atualizado: F.atualizado || Date.now(),
+      v: 1, id: F.id, data: str(F.data), grupo: F.grupo, dur: str(F.dur), obs: str(F.obs), rpe: nn(F.rpe), dataManual: !!F.dataManual, atualizado: F.atualizado || Date.now(),
       editando: !!F.editando, criadoOrig: F.criadoOrig || 0, apagar: F.apagar || [],
       exs: F.exs.map(e => ({ key: str(e.key), nome: str(e.nome), det: str(e.det), feito: !!e.feito, carga: str(e.carga), series: str(e.series), reps: str(e.reps), sets: setsForm(e.sets), extra: !!e.extra, app: !!e.app, solto: !!e.solto, ultima: e.ultima ? { carga: nn(e.ultima.carga), reps: nn(e.ultima.reps), data: isoOk(e.ultima.data) } : null })),
     };
@@ -153,7 +154,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
   const rascunhoValido = d => !!d && typeof d === 'object' && d.v === 1 && Array.isArray(d.exs) && typeof d.grupo === 'string';
   function restaurarRascunho(d) {
     S.tForm = {
-      id: idOk(d.id) ? d.id : uid('t'), data: isoOk(d.data) || todayIso(), grupo: str(d.grupo) || 'Outro', dur: str(d.dur), obs: str(d.obs), dataManual: !!d.dataManual, grupoAuto: false,
+      id: idOk(d.id) ? d.id : uid('t'), data: isoOk(d.data) || todayIso(), grupo: str(d.grupo) || 'Outro', dur: str(d.dur), obs: str(d.obs), rpe: nn(d.rpe) >= 1 && nn(d.rpe) <= 10 ? nn(d.rpe) : null, dataManual: !!d.dataManual, grupoAuto: false,
       editando: !!d.editando, criadoOrig: nn(d.criadoOrig) || 0, apagar: Array.isArray(d.apagar) ? d.apagar.filter(idOk) : [],
       exs: d.exs.filter(e => e && typeof e === 'object').map(e => ({ key: str(e.key) || uid('x'), nome: str(e.nome), det: str(e.det), feito: !!e.feito, carga: str(e.carga), series: str(e.series), reps: str(e.reps), sets: setsForm(e.sets), extra: !!e.extra, app: !!e.app, solto: !!e.solto, ultima: e.ultima && isoOk(e.ultima.data) ? { carga: nn(e.ultima.carga), reps: nn(e.ultima.reps), data: e.ultima.data } : null })),
       touched: true, vivo: false, salvando: false, atualizado: nn(d.atualizado) || 0, recuperado: true, sig: formSig(),
@@ -235,10 +236,22 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
   const MAPS = {
     treinos: (id, d) => ({
       id, data: isoOk(d.data), grupo: str(d.grupo) || 'Outro', titulo: str(d.titulo), obs: str(d.obs), duracao: nn(d.duracao), fonte: str(d.fonte) || 'app', notion_url: str(d.notion_url), criado: nn(d.criado) || 0, editado: nn(d.editado) || 0, notion_enviado: nn(d.notion_enviado) || 0,
+      rpe: nn(d.rpe), fc: nn(d.fc), carga: nn(d.carga), carga_v: nn(d.carga_v), rpe_usado: nn(d.rpe_usado), base: str(d.base),
       exercicios: Array.isArray(d.exercicios) ? d.exercicios.filter(e => e && e.nome).map(e => ({ nome: str(e.nome), carga: nn(e.carga), series: nn(e.series), reps: nn(e.reps), sets: Array.isArray(e.sets) && e.sets.length ? e.sets.filter(x => x && typeof x === 'object').slice(0, 20).map(x => ({ carga: nn(x.carga), reps: nn(x.reps) })) : null })) : [],
     }),
     fichas: (id, d) => ({ id, grupo: str(d.grupo) || 'Outro', nome: str(d.nome), detalhe: str(d.detalhe), carga: nn(d.carga), series: nn(d.series), reps: nn(d.reps), fav: !!d.fav, ordem: nn(d.ordem) ?? 9999, fonte: str(d.fonte) }),
-    corridas: (id, d) => ({ id, data: isoOk(d.data), km: nn(d.km) || 0, seg: nn(d.seg) || 0, tipo: str(d.tipo) || 'Corrida', fc: nn(d.fc), elev: nn(d.elev), nome: str(d.nome), obs: str(d.obs), fonte: str(d.fonte) || 'manual', tipo_manual: !!d.tipo_manual, strava_id: str(d.strava_id) }),
+    /* "corridas" guarda todas as atividades que não são a musculação do app (o nome ficou por compatibilidade) */
+    corridas: (id, d) => ({
+      id, data: isoOk(d.data), hora: str(d.hora).slice(0, 5), modalidade: E.MOD[d.modalidade] ? d.modalidade : 'corrida', modalidade_manual: !!d.modalidade_manual, esporte: str(d.esporte),
+      km: nn(d.km) || 0, seg: nn(d.seg) || 0, seg_total: nn(d.seg_total), tipo: str(d.tipo) || ((d.modalidade || 'corrida') === 'corrida' ? 'Corrida' : ''), tipo_manual: !!d.tipo_manual,
+      fc: nn(d.fc), fc_max: nn(d.fc_max), elev: nn(d.elev), kcal: nn(d.kcal), cad: nn(d.cad), watts: nn(d.watts), vel_max: nn(d.vel_max), kj: nn(d.kj),
+      rpe: nn(d.rpe), rpe_manual: !!d.rpe_manual, rpe_strava: nn(d.rpe_strava), esforco_strava: nn(d.esforco_strava), aparelho: str(d.aparelho),
+      fc_hist: Array.isArray(d.fc_hist) && d.fc_hist.length === 36 ? d.fc_hist.map(x => nn(x) || 0) : null,
+      zonas: Array.isArray(d.zonas) && d.zonas.length === 5 ? d.zonas.map(x => nn(x) || 0) : null,
+      detalhe: d.detalhe === 1 || d.detalhe === 'sem' ? d.detalhe : 0, tem_trilha: !!d.tem_trilha, inicio: nn(d.inicio),
+      carga: nn(d.carga), carga_v: nn(d.carga_v), rpe_usado: nn(d.rpe_usado), base: str(d.base), dup: !!d.dup, junto: !!d.junto,
+      nome: str(d.nome), obs: str(d.obs), fonte: str(d.fonte) || 'manual', strava_id: str(d.strava_id),
+    }),
     refeicoes: (id, d) => ({ id, data: isoOk(d.data), ref: REF_TXT[d.ref] ? d.ref : 'outro', alimento: str(d.alimento), qtd: str(d.qtd), kcal: nn(d.kcal) || 0, prot: nn(d.prot) || 0, carb: nn(d.carb) || 0, gord: nn(d.gord) || 0, fonte: str(d.fonte) || 'manual', estimado: !!d.estimado, criado: nn(d.criado) || 0 }),
     agua: (id, d) => ({ id, ml: nn(d.ml) || 0 }),
     pesos: (id, d) => ({ id, data: isoOk(d.data), peso: nn(d.peso), gordura: nn(d.gordura) }),
@@ -266,7 +279,81 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     return [...m.values()].sort((a, b) => b.data.localeCompare(a.data));
   }
   const sess = () => S._sess || (S._sess = computeSessoes());
-  const corridasArr = () => [...S.corridas.values()].filter(r => r.data && r.km > 0).sort((a, b) => b.data.localeCompare(a.data));
+  /* corridas de verdade (para km, pace e recordes) e todas as atividades de esporte */
+  const ordemAtiv = (a, b) => b.data.localeCompare(a.data) || (b.hora || '').localeCompare(a.hora || '') || (b.inicio || 0) - (a.inicio || 0);
+  const corridasArr = () => [...S.corridas.values()].filter(r => r.data && r.km > 0 && r.modalidade === 'corrida' && !r.dup).sort(ordemAtiv);
+  const atividadesArr = () => [...S.corridas.values()].filter(r => r.data && (r.seg > 0 || r.km > 0)).sort(ordemAtiv);
+
+  /* ---------- esforço: carga e pontos de cada treino (regras em esportes.js) ---------- */
+  const seriesDe = t => t.exercicios.reduce((a, e) => a + (e.sets ? e.sets.length : (nn(e.series) || 3)), 0);
+  const calcTreino = t => E.calcular({ modalidade: 'musculacao', seg: t.duracao ? t.duracao * 60 : 0, series: t.exercicios.length ? seriesDe(t) : null, rpe: t.rpe, fc: t.fc }, S.perfil);
+  const calcAtiv = r => E.calcular({ modalidade: r.modalidade, seg: r.seg, km: r.km, elev: r.elev, fc: r.fc, fc_hist: r.fc_hist, rpe: r.rpe }, S.perfil);
+  /* no hub de um amigo vale o número que ele guardou (calculado com o perfil dele) */
+  function infoTreino(t) {
+    if (S.amigo && t.carga != null) return { carga: t.carga, pts: Math.round(t.carga / 10), rpe: t.rpe_usado, base: t.base, min: t.duracao, salvo: true };
+    return calcTreino(t);
+  }
+  function infoAtiv(r) {
+    if (S.amigo && r.carga != null) return { carga: r.carga, pts: Math.round(r.carga / 10), rpe: r.rpe_usado, base: r.base, min: Math.round(r.seg / 60), salvo: true, dup: r.dup, junto: r.junto };
+    const c = calcAtiv(r);
+    if (r.dup) return { ...c, carga: 0, pts: 0, dup: true };
+    if (r.junto && r.carga != null) return { ...c, carga: r.carga, pts: Math.round(r.carga / 10), junto: true };
+    return c;
+  }
+  function infoSessao(s) {
+    const ts = s.appIds.map(id => S.treinos.get(id)).filter(Boolean);
+    const lista = ts.length ? ts : s.notion ? [s.notion] : [];
+    const carga = lista.reduce((a, t) => a + infoTreino(t).carga, 0);
+    return { carga, pts: Math.round(carga / 10), primeiro: lista[0] ? infoTreino(lista[0]) : null };
+  }
+  /* carga de cada dia (refeita quando os dados mudam) */
+  function mapaCargas() {
+    if (S._cdia) return S._cdia;
+    const m = new Map(), add = (d, c) => m.set(d, (m.get(d) || 0) + c);
+    for (const s of sess()) add(s.data, infoSessao(s).carga);
+    for (const r of atividadesArr()) add(r.data, infoAtiv(r).carga);
+    return (S._cdia = m);
+  }
+  const cargaDia = iso => mapaCargas().get(iso) || 0;
+  const ptsEsforcoEntre = (a, b) => { let t = 0; for (const [d, c] of mapaCargas()) if (d >= a && d <= b) t += E.ptsDia(c); return t; };
+  const minSessao = s => s.duracao || ((infoSessao(s).primeiro || {}).min) || 0;
+  const minAtivosEntre = (a, b) => sess().filter(s => s.data >= a && s.data <= b).reduce((x, s) => x + minSessao(s), 0)
+    + atividadesArr().filter(r => r.data >= a && r.data <= b && !r.dup).reduce((x, r) => x + (r.seg ? r.seg / 60 : (infoAtiv(r).min || 0)), 0);
+
+  /* guarda a carga calculada em cada registro: é ela que o ranking soma no servidor (os amigos veem o mesmo número) */
+  let recalcT = null;
+  function agendarRecalculo() { if (S.amigo || !S.canWrite || !S.db) return; clearTimeout(recalcT); recalcT = setTimeout(recalcular, 2500); }
+  function recalcular() {
+    if (S.amigo || !S.canWrite || !S.db || !['treinos', 'corridas', 'perfil'].every(k => S.loaded[k])) return;
+    const V = E.VERSAO, ops = [], difere = (a, b) => a == null || b == null ? a !== b : Math.abs(a - b) > 0.05;
+    /* musculação: a cópia do Notion de um treino do app não conta duas vezes */
+    const env = new Set(), doApp = new Set();
+    for (const t of S.treinos.values()) if (t.fonte !== 'notion' && t.data) { doApp.add(t.data + '|' + t.grupo); const h = hexDe(t.notion_url); if (h) env.add(h); }
+    const muscDia = new Map();
+    for (const t of S.treinos.values()) {
+      if (!t.data) continue;
+      const copia = t.fonte === 'notion' && (env.has(hexDe(t.notion_url)) || env.has(hexDe(t.id)) || doApp.has(t.data + '|' + t.grupo));
+      const c = calcTreino(t), carga = copia ? 0 : c.carga;
+      muscDia.set(t.data, (muscDia.get(t.data) || 0) + carga);
+      if (difere(t.carga, carga) || t.carga_v !== V || difere(t.rpe_usado, c.rpe) || t.base !== c.base) ops.push(['treinos', t.id, { carga, carga_v: V, rpe_usado: c.rpe, base: c.base }]);
+    }
+    /* atividade lançada à mão que também veio do Strava: vale só a do Strava */
+    const stravas = [...S.corridas.values()].filter(r => r.fonte === 'strava' && r.data);
+    const parecida = (m, s) => s.data === m.data && s.modalidade === m.modalidade && (m.km > 0 && s.km > 0 ? Math.abs(s.km - m.km) <= Math.max(0.3, m.km * 0.05) : Math.abs(s.seg - m.seg) <= Math.max(300, m.seg * 0.15));
+    for (const r of S.corridas.values()) {
+      if (!r.data) continue;
+      const c = calcAtiv(r);
+      const dup = r.fonte !== 'strava' && stravas.some(s => parecida(r, s));
+      let carga = dup ? 0 : c.carga, junto = false;
+      /* musculação gravada no relógio e também registrada no app: conta o maior dos dois */
+      if (!dup && r.modalidade === 'musculacao') { const md = muscDia.get(r.data) || 0; if (md > 0) { junto = true; carga = Math.max(0, c.carga - md); } }
+      const zonas = r.fc_hist ? E.zonasHist(r.fc_hist, c.fc) : null;
+      if (difere(r.carga, carga) || r.carga_v !== V || r.dup !== dup || r.junto !== junto || difere(r.rpe_usado, c.rpe) || r.base !== c.base || JSON.stringify(r.zonas) !== JSON.stringify(zonas))
+        ops.push(['corridas', r.id, { carga, carga_v: V, dup, junto, rpe_usado: c.rpe, base: c.base, zonas }]);
+    }
+    for (const [col, id, d] of ops.slice(0, 400)) write(col, id, d, 'update', true).catch(() => { });
+    if (ops.length > 400) agendarRecalculo();
+  }
   const pesosArr = () => [...S.pesos.values()].filter(p => p.data && p.peso).sort((a, b) => a.data.localeCompare(b.data));
   const fichasArr = () => [...S.fichas.values()].sort((a, b) => a.ordem - b.ordem);
   function gruposFicha() { const out = []; for (const f of fichasArr()) if (!out.includes(f.grupo)) out.push(f.grupo); return out; }
@@ -427,9 +514,11 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
       else pesoD = `pesado em ${toBRs(pAt.data)}`;
     }
     const ocAl = S.amigo && !S.amigo.compartilha.alimentacao, ocCo = S.amigo && !S.amigo.compartilha.corpo;
+    const ats = atividadesArr().filter(r => !r.dup), atSem = ats.filter(r => r.data >= ws && r.data <= hoje), atMes = ats.filter(r => r.data.startsWith(mes));
+    const nSem = trSem.length + atSem.length;
     $('kpis').innerHTML = !S.any ? loadingKpis() :
-      kpi('Treinos na semana', `${trSem.length}<small> de ${M.treinos_semana}</small>`, `${trMes.length} em ${MESES[+mes.slice(5) - 1]}`, trSem.length >= M.treinos_semana ? 'good' : '') +
-      kpi('Corrida na semana', `${f1(kmSem)} km`, `meta ${f1(M.km_semana)} km · ${rsSem.length} corrida${rsSem.length === 1 ? '' : 's'}`, kmSem > 0 && kmSem >= M.km_semana ? 'good' : '') +
+      kpi('Treinos na semana', `${nSem}<small> de ${M.treinos_semana}</small>`, `${trMes.length + atMes.length} em ${MESES[+mes.slice(5) - 1]} · todas as modalidades`, nSem >= M.treinos_semana ? 'good' : '') +
+      kpi('Esforço na semana', `${f0(ptsEsforcoEntre(ws, hoje))}<small> pts</small>`, `${fmtHM(minAtivosEntre(ws, hoje))} ativos · ${f1(kmSem)} km de corrida`) +
       (ocCo ? kpi('Peso', '—', 'não compartilhado') : kpi('Peso', pAt ? `${f1(pAt.peso)} kg` : '—', pesoD)) +
       (ocAl ? kpi('Calorias hoje', '—', 'não compartilhado') : kpi('Calorias hoje', `${f0(tot.kcal)}<small> de ${f0(M.kcal)}</small>`, `proteína ${f0(tot.prot)} de ${f0(M.prot)} g`));
 
@@ -438,10 +527,10 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     const cols = ws12.map(w => {
       const fim = addDays(w, 6);
       const ng = ss.filter(s => s.data >= w && s.data <= fim).length;
-      const nr = rs.filter(r => r.data >= w && r.data <= fim).length;
-      return { label: toBRs(w), segs: [{ v: ng, cls: 'gym', title: `Semana de ${toBRs(w)}: ${ng} treino(s) de musculação` }, { v: nr, cls: 'run', title: `Semana de ${toBRs(w)}: ${nr} corrida(s)` }] };
+      const nr = ats.filter(r => r.data >= w && r.data <= fim).length;
+      return { label: toBRs(w), segs: [{ v: ng, cls: 'gym', title: `Semana de ${toBRs(w)}: ${ng} treino(s) de musculação` }, { v: nr, cls: 'run', title: `Semana de ${toBRs(w)}: ${nr} treino(s) de outros esportes` }] };
     });
-    if (!ss.length && !rs.length) $('chart-const').innerHTML = emptyBox('Nada registrado ainda', 'Sincronize o Notion na aba Conexões ou registre um treino.');
+    if (!ss.length && !ats.length) $('chart-const').innerHTML = emptyBox('Nada registrado ainda', 'Sincronize o Notion ou o Strava na aba Conexões, ou registre um treino.');
     else barChart($('chart-const'), cols, { int: true, minMax: 2, meta: M.treinos_semana, metaLabel: '', aria: 'Treinos e corridas por semana nas últimas 12 semanas.' });
 
     renderHoje();
@@ -456,15 +545,15 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     const temComida = dias7.some(d => totaisDia(d).n);
     if (!temComida) $('chart-kcal-p').innerHTML = emptyBox('Sem refeições nesta semana', 'Registre o que comeu na aba Alimentação.');
     else barChart($('chart-kcal-p'), dias7.map(d => { const t = totaisDia(d); return { label: DOW[(dateOf(d).getDay() + 6) % 7], segs: [{ v: Math.round(t.kcal), cls: 'food', title: `${toBR(d)}: ${f0(t.kcal)} kcal, ${f0(t.prot)} g de proteína` }] }; }), { meta: M.kcal, metaLabel: `meta ${f0(M.kcal)}`, ml: 46, aria: 'Calorias por dia nos últimos 7 dias.' });
-    renderMetasBox(trSem.length, kmSem);
+    renderMetasBox(nSem, kmSem);
   }
 
   function renderHoje() {
     const hoje = todayIso(), M = S.metas;
-    const ss = sess().filter(s => s.data === hoje), rs = corridasArr().filter(r => r.data === hoje);
+    const ss = sess().filter(s => s.data === hoje), rs = atividadesArr().filter(r => r.data === hoje && !r.dup);
     const tot = totaisDia(hoje), agua = aguaDia(hoje), sug = sugestaoGrupo();
-    $('hoje-sub').textContent = cap(diaLongo(hoje));
-    const km = rs.reduce((a, r) => a + r.km, 0), seg = rs.reduce((a, r) => a + r.seg, 0);
+    $('hoje-sub').textContent = `${cap(diaLongo(hoje))} · ${f0(E.ptsDia(cargaDia(hoje)))} pontos de esforço até agora`;
+    const subEsp = rs.map(r => `${E.mod(r.modalidade).nome}${r.km > 0 && E.mod(r.modalidade).dist ? ` ${f1(r.km)} km` : r.seg ? ` ${fmtHM(r.seg / 60)}` : ''}`).join(' + ');
     const it = (ok, t, s, r) => `<div class="ti"><span class="ic ${ok ? 'ok' : ''}" aria-hidden="true">${ok ? '✓' : ''}</span><div class="t"><b>${t}</b><span>${s}</span></div><div class="r">${r}</div></div>`;
     const F = S.tForm, andamento = temConteudo(F), nMarc = andamento ? F.exs.filter(e => e.feito).length : 0;
     const subMusc = [ss.length ? 'Feito: ' + ss.map(s => esc(s.grupo)).join(' + ') : '', andamento ? (F.editando ? `Editando o treino de ${esc(F.grupo)} de ${toBRs(F.data)}` : `Em andamento: ${esc(F.grupo)}${nMarc ? `, ${nMarc} marcado${nMarc === 1 ? '' : 's'}` : ''} (ainda não salvo)`) : ''].filter(Boolean).join(' · ')
@@ -473,7 +562,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
       : `<button class="btn small" type="button" data-act="go" data-tab="treinos" data-g="${esc(ss.length ? '' : sug.grupo)}">${ss.length ? 'Ver' : 'Registrar'}</button>`;
     $('hoje-box').innerHTML = `<div class="today-list">
       ${it(ss.length, 'Musculação', subMusc, btnMusc)}
-      ${it(rs.length, 'Corrida', rs.length ? `${f1(km)} km${seg ? ` · pace ${fmtPace(seg / km)}` : ''}` : 'Nenhuma corrida hoje', rs.length ? `${f1(km)} km` : '')}
+      ${it(rs.length, 'Outros esportes', rs.length ? esc(subEsp) : 'Corrida, futebol, bike, natação…', S.amigo ? (rs.length ? `${rs.reduce((a, r) => a + infoAtiv(r).pts, 0)} pts` : '') : `<button class="btn small" type="button" data-act="go" data-tab="corrida" data-focus="f-run">${rs.length ? 'Mais' : 'Registrar'}</button>`)}
       ${S.amigo && !S.amigo.compartilha.alimentacao ? it(false, 'Alimentação', 'Não compartilhada com o grupo', '') : `
       ${it(M.kcal && tot.kcal >= M.kcal * 0.9, 'Calorias', `${f0(tot.kcal)} de ${f0(M.kcal)} kcal`, `${M.kcal ? Math.round(tot.kcal / M.kcal * 100) : 0}%`)}
       ${it(M.prot && tot.prot >= M.prot * 0.95, 'Proteína', `${f0(tot.prot)} de ${f0(M.prot)} g`, `${M.prot ? Math.round(tot.prot / M.prot * 100) : 0}%`)}
@@ -533,7 +622,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
       return { key: f.id, nome: f.nome, det: f.detalhe, ultima: u, feito: false, carga: u && u.carga != null ? u.carga : f.carga ?? '', series: f.series ?? '', reps: u && u.reps != null ? u.reps : f.reps ?? '', sets: setsForm(u && u.sets), extra: false, app: f.fonte === 'app' };
     });
     const dia = isoOk(data) || todayIso();
-    S.tForm = { id: uid('t'), data: dia, grupo: g, grupoAuto: !grupo, dataManual: dia !== todayIso(), dur: '', obs: '', exs, touched: false, vivo: false, salvando: false, atualizado: 0, recuperado: false, sig: formSig() };
+    S.tForm = { id: uid('t'), data: dia, grupo: g, grupoAuto: !grupo, dataManual: dia !== todayIso(), dur: '', obs: '', rpe: null, exs, touched: false, vivo: false, salvando: false, atualizado: 0, recuperado: false, sig: formSig() };
   }
   function grupoOptions(sel) {
     const gs = [...new Set([...gruposFicha(), ...GRUPOS_BASE, 'Outro'])];
@@ -551,8 +640,19 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     const el = $('t-edit');
     if (ed) { el.textContent = `Você está editando o treino de ${F.grupo} de ${toBR(F.data)}. “Salvar alterações” troca o que estava salvo; “Cancelar edição” deixa como estava.${F.apagar && F.apagar.length ? ` Este dia tinha ${F.apagar.length + 1} registros de ${F.grupo}: ao salvar, viram um só.` : ''}`; el.hidden = false; }
     else el.hidden = true;
+    renderRpe('t-rpe', F.rpe, 'Sem nota: vale 7, o padrão da musculação. Marque para ficar mais justo.');
     renderTExs(); mostrarRascunho();
   }
+  /* quanto o treino vale, enquanto você anota */
+  function updTPreview() {
+    const F = S.tForm, el = $('t-preview'); if (!F || !el) return;
+    const marc = F.exs.filter(x => x.feito && String(x.nome).trim());
+    const series = marc.reduce((a, x) => a + (x.sets ? x.sets.length : (numOr(x.series) || 3)), 0), dur = numOr(F.dur);
+    if (!marc.length && !(dur > 0)) { el.innerHTML = '<span>Marque os exercícios (ou coloque a duração) para ver quantos pontos o treino vale.</span>'; return; }
+    const c = E.calcular({ modalidade: 'musculacao', seg: dur > 0 ? dur * 60 : 0, series: marc.length ? series : null, rpe: F.rpe }, S.perfil);
+    el.innerHTML = `<span>Vale <b>${c.pts} pontos</b></span>${marc.length ? `<span>${series} série${series === 1 ? '' : 's'}</span>` : ''}<span style="font-family:var(--font-body);font-size:12.5px;color:var(--muted)">${esc(E.textoCalc(c, E.mod('musculacao')))}${dur > 0 && marc.length && dur > series * 5 + 20 ? `. O tempo conta até ${series * 5 + 20} min para ${series} séries.` : ''}${!marc.length && dur > 90 ? '. Sem exercícios marcados, o tempo conta até 90 min.' : ''}</span>`;
+  }
+  $('t-rpe').addEventListener('rpe', e => { if (!S.tForm) return; S.tForm.rpe = e.detail; marcarTreino(); updTPreview(); });
   function renderTExs() {
     const F = S.tForm;
     $('t-exs').innerHTML = F.exs.length ? F.exs.map((e, i) => {
@@ -574,7 +674,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     }).join('') : emptyBox('Sem ficha para este grupo', 'Use “+ Adicionar exercício” para anotar o que fez: ele passa a aparecer nos próximos treinos deste grupo. Ou só salve o treino com o grupo.');
     updTCount();
   }
-  function updTCount() { const n = S.tForm.exs.filter(e => e.feito).length; $('t-count').textContent = n ? `${n} marcado${n === 1 ? '' : 's'}` : ''; }
+  function updTCount() { const n = S.tForm.exs.filter(e => e.feito).length; $('t-count').textContent = n ? `${n} marcado${n === 1 ? '' : 's'}` : ''; updTPreview(); }
   function onTExs(e) {
     const row = e.target.closest('.ex'); if (!row) return;
     const ex = S.tForm.exs[+row.dataset.i]; const k = e.target.dataset.k, sk = e.target.dataset.sk;
@@ -623,7 +723,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     renderTForm(); $('t-status').textContent = '';
   });
   $('t-data').addEventListener('change', e => { S.tForm.data = e.target.value; S.tForm.dataManual = true; e.target.classList.remove('invalid'); marcarTreino(); });
-  $('t-dur').addEventListener('input', e => { S.tForm.dur = e.target.value; e.target.classList.remove('invalid'); marcarTreino(); });
+  $('t-dur').addEventListener('input', e => { S.tForm.dur = e.target.value; e.target.classList.remove('invalid'); marcarTreino(); updTPreview(); });
   $('t-obs').addEventListener('input', e => { S.tForm.obs = e.target.value; marcarTreino(); });
   $('t-add').addEventListener('click', () => {
     S.tForm.exs.push({ key: uid('x'), nome: '', det: '', feito: true, carga: '', series: '', reps: '', extra: true }); marcarTreino();
@@ -699,7 +799,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     const dur = numOr(F.dur), obs = String(F.obs ?? '').trim();
     $('tc-sub').textContent = ed ? `Salvar as alterações no treino de ${F.grupo}?` : `Salvar o treino de ${F.grupo}?`;
     $('tc-body').innerHTML = `<div style="display:grid;gap:10px">
-      <div class="calc-preview"><span>${esc(F.grupo)}</span><span>${toBR(F.data)}${F.data !== hoje ? ' (não é hoje)' : ''}</span>${dur ? `<span>${f0(dur)} min</span>` : ''}<span>${marc.length} exercício${marc.length === 1 ? '' : 's'}</span></div>
+      <div class="calc-preview"><span>${esc(F.grupo)}</span><span>${toBR(F.data)}${F.data !== hoje ? ' (não é hoje)' : ''}</span>${dur ? `<span>${f0(dur)} min</span>` : ''}<span>${marc.length} exercício${marc.length === 1 ? '' : 's'}</span><span>${F.rpe ? `dificuldade ${F.rpe}` : 'sem dificuldade marcada'}</span><span>vale <b>${calcTreino(MAPS.treinos(F.id, { data: F.data, grupo: F.grupo, exercicios: marc, duracao: dur, rpe: F.rpe })).pts} pontos</b></span></div>
       ${marc.length ? `<ul>${marc.map(x => `<li><b>${esc(x.nome)}</b>${x.sets ? ` · ${fmtSets(x.sets)}` : (x.carga != null ? ` · ${f1(x.carga)} kg` : '') + (fmtSR(x) ? ` · ${fmtSR(x)}` : '')}</li>`).join('')}</ul>` : '<p class="note warn">Nenhum exercício marcado: o treino vai ser salvo só com o grupo.</p>'}
       ${semMarcar ? `<p class="muted" style="margin:0">${semMarcar} exercício${semMarcar === 1 ? '' : 's'} da ficha ${semMarcar === 1 ? 'ficou' : 'ficaram'} sem marcar.</p>` : ''}
       ${prep.novos.length ? `<p class="muted" style="margin:0">Entra${prep.novos.length === 1 ? '' : 'm'} na ficha de ${esc(F.grupo)}: ${esc(prep.novos.map(n => n[1].nome).join(', '))}.</p>` : ''}
@@ -736,7 +836,8 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     const prep = prepararTreino(F, t0); if (!prep) return;
     const { exs, novos } = prep, ed = !!F.editando, apagar = ed ? (F.apagar || []).filter(id => id !== F.id) : [];
     if (!F.atualizado) F.atualizado = t0;
-    const doc = { data: F.data, grupo: F.grupo, titulo: F.grupo, exercicios: exs, obs: String(F.obs ?? '').trim(), duracao: numOr(F.dur), fonte: 'app', criado: ed && F.criadoOrig ? F.criadoOrig : t0 };
+    const doc = { data: F.data, grupo: F.grupo, titulo: F.grupo, exercicios: exs, obs: String(F.obs ?? '').trim(), duracao: numOr(F.dur), rpe: nn(F.rpe), fonte: 'app', criado: ed && F.criadoOrig ? F.criadoOrig : t0 };
+    { const t1 = MAPS.treinos(F.id, doc), c = calcTreino(t1); Object.assign(doc, { carga: c.carga, carga_v: E.VERSAO, rpe_usado: c.rpe, base: c.base }); }
     if (ed) doc.editado = t0;
     const ant = ed && S.treinos.get(F.id);
     if (ant && ant.notion_enviado) { doc.notion_enviado = ant.notion_enviado; doc.notion_url = ant.notion_url; }
@@ -806,6 +907,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     const durs = ts.map(t => t.duracao).filter(v => v != null);
     S.tForm = {
       id: alvo, data, grupo, grupoAuto: false, dataManual: true, dur: durs.length ? String(Math.max(...durs)) : '', obs: [...new Set(ts.map(t => t.obs).filter(Boolean))].join(' · '),
+      rpe: ts.map(t => t.rpe).filter(v => v != null).reduce((m, v) => Math.max(m, v), 0) || null,
       exs, touched: true, vivo: false, salvando: false, atualizado: 0, recuperado: false, sig: formSig(), editando: true, criadoOrig: ts[0].criado || 0, apagar: idsT.slice(1),
     };
     renderTForm(); $('t-status').textContent = ''; irForm();
@@ -823,25 +925,28 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     const off = (new Date(y, mo - 1, 1).getDay() + 6) % 7, nd = new Date(y, mo, 0).getDate(), hoje = todayIso();
     const byDay = {}; for (const s of sess()) if (s.data.startsWith(S.calMes)) (byDay[s.data] = byDay[s.data] || []).push(s);
     const runs = {}; for (const r of corridasArr()) if (r.data.startsWith(S.calMes)) runs[r.data] = (runs[r.data] || 0) + r.km;
+    const outras = {}, modsUsadas = new Set();
+    for (const r of atividadesArr()) if (r.data.startsWith(S.calMes) && !r.dup && !(r.modalidade === 'corrida' && r.km > 0)) { (outras[r.data] = outras[r.data] || []).push(r.modalidade); modsUsadas.add(r.modalidade); }
     let h = DOW.map(d => `<div class="dow">${d}</div>`).join('');
     for (let i = 0; i < off; i++) h += '<div class="day out" aria-hidden="true"></div>';
     const usados = new Set();
     for (let d = 1; d <= nd; d++) {
-      const iso = `${S.calMes}-${pad(d)}`, ss = byDay[iso] || [], km = runs[iso];
+      const iso = `${S.calMes}-${pad(d)}`, ss = byDay[iso] || [], km = runs[iso], om = outras[iso] || [];
       ss.forEach(s => usados.add(s.grupo));
-      const lbl = `${d} de ${MESES[mo - 1]}${ss.length ? ': ' + ss.map(s => s.grupo).join(', ') : ''}${km ? `, corrida ${f1(km)} km` : ''}`;
-      h += `<button type="button" class="day ${iso === hoje ? 'today' : ''}" data-d="${iso}" aria-pressed="${iso === S.diaSel}" aria-label="${esc(lbl)}"><span class="n">${d}</span><span class="marks">${ss.map(s => `<i class="m" style="background:${gcor(s.grupo)}" title="${esc(s.grupo)}"></i>`).join('')}${km ? `<span class="km">${f1(km)}</span>` : ''}</span></button>`;
+      const lbl = `${d} de ${MESES[mo - 1]}${ss.length ? ': ' + ss.map(s => s.grupo).join(', ') : ''}${km ? `, corrida ${f1(km)} km` : ''}${om.length ? ', ' + om.map(m => E.mod(m).nome).join(', ') : ''}`;
+      h += `<button type="button" class="day ${iso === hoje ? 'today' : ''}" data-d="${iso}" aria-pressed="${iso === S.diaSel}" aria-label="${esc(lbl)}"><span class="n">${d}</span><span class="marks">${ss.map(s => `<i class="m" style="background:${gcor(s.grupo)}" title="${esc(s.grupo)}"></i>`).join('')}${om.map(m => `<i class="m" style="background:${E.corVar(m)};border-radius:2px" title="${esc(E.mod(m).nome)}"></i>`).join('')}${km ? `<span class="km">${f1(km)}</span>` : ''}</span></button>`;
     }
     $('cal').innerHTML = h;
-    $('cal-legend').innerHTML = [...usados].map(g => `<span><i class="gdot" style="background:${gcor(g)}"></i>${esc(g)}</span>`).join('') + (Object.keys(runs).length ? '<span><i class="gdot" style="background:var(--c-run);border-radius:3px"></i>Corrida (km)</span>' : '');
+    $('cal-legend').innerHTML = [...usados].map(g => `<span><i class="gdot" style="background:${gcor(g)}"></i>${esc(g)}</span>`).join('') + (Object.keys(runs).length ? '<span><i class="gdot" style="background:var(--c-run);border-radius:3px"></i>Corrida (km)</span>' : '')
+      + [...modsUsadas].map(m => `<span><i class="gdot" style="background:${E.corVar(m)};border-radius:2px"></i>${esc(E.mod(m).nome)}</span>`).join('');
     renderDia();
   }
   function renderDia() {
-    const iso = S.diaSel, ss = sess().filter(s => s.data === iso), rs = corridasArr().filter(r => r.data === iso);
-    const parts = ss.map(s => `<div class="sess"><div class="sess-top"><div class="btn-row">${chipG(s.grupo)}${s.notion ? fonteChip('notion') : ''}${s.appIds.length ? fonteChip('app') : ''}${s.duracao ? `<span class="muted">${f0(s.duracao)} min</span>` : ''}</div>${s.appIds.length ? `<div class="btn-row">${s.enviado && !s.notion ? '<span class="chip">Enviado ao Notion</span>' : ''}${!s.notion && !s.enviado ? `<button class="btn small" type="button" data-act="notion-send" data-ids="${esc(s.appIds.join(','))}">Enviar ao Notion</button>` : ''}${editBtn(s.appIds)}${delBtn('treinos', s.appIds)}</div>` : ''}</div>
+    const iso = S.diaSel, ss = sess().filter(s => s.data === iso), rs = atividadesArr().filter(r => r.data === iso);
+    const parts = ss.map(s => `<div class="sess"><div class="sess-top"><div class="btn-row">${chipG(s.grupo)}${s.notion ? fonteChip('notion') : ''}${s.appIds.length ? fonteChip('app') : ''}${s.duracao ? `<span class="muted">${f0(s.duracao)} min</span>` : ''}<span class="chip info">${infoSessao(s).pts} pts</span></div>${s.appIds.length ? `<div class="btn-row">${s.enviado && !s.notion ? '<span class="chip">Enviado ao Notion</span>' : ''}${!s.notion && !s.enviado ? `<button class="btn small" type="button" data-act="notion-send" data-ids="${esc(s.appIds.join(','))}">Enviar ao Notion</button>` : ''}${editBtn(s.appIds)}${delBtn('treinos', s.appIds)}</div>` : ''}</div>
         ${s.exercicios.length ? `<ul>${s.exercicios.map(x => `<li>${esc(x.nome)}${x.sets ? ` · <span class="mono">${fmtSets(x.sets)}</span>` : `${x.carga != null ? ` · <span class="mono">${f1(x.carga)} kg</span>` : ''}${x.series ? ` · ${x.series}×` : ''}${x.reps ? `${x.series ? '' : ' · '}${x.reps}` : ''}`}</li>`).join('')}</ul>` : `<span class="muted">${s.notion ? 'Registrado no Diário do Notion, sem exercícios anotados.' : 'Sem exercícios anotados.'}</span>`}
         ${s.obs.length ? `<span class="muted">${esc(s.obs.join(' · '))}</span>` : ''}</div>`)
-      .concat(rs.map(r => `<div class="sess"><div class="sess-top"><div class="btn-row"><span class="chip"><span class="gdot" style="background:var(--c-run)"></span>Corrida</span>${fonteChip(r.fonte)}</div><span class="mono">${f1(r.km)} km${r.seg ? ` · ${fmtTempo(r.seg)} · ${fmtPace(r.seg / r.km)}/km` : ''}</span></div>${r.nome || r.obs ? `<span class="muted">${esc([r.nome, r.obs].filter(Boolean).join(' · '))}</span>` : ''}</div>`));
+      .concat(rs.length ? [`<div class="atvs">${rs.map(linhaAtiv).join('')}</div>`] : []);
     $('dia-box').innerHTML = `<p class="label" style="margin:0 0 8px">${esc(cap(diaLongo(iso)))}</p>` + (parts.length ? `<div style="display:grid;gap:8px">${parts.join('')}</div>` : `<div class="empty"><strong>Nada neste dia</strong><span><button class="btn small" type="button" data-act="reg-dia" data-dia="${iso}">Registrar treino neste dia</button></span></div>`);
   }
   $('cal').addEventListener('click', e => { const b = e.target.closest('.day[data-d]'); if (!b) return; S.diaSel = b.dataset.d; for (const x of $('cal').querySelectorAll('.day[data-d]')) x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); renderDia(); });
@@ -892,33 +997,62 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     if (/easy|leve|recovery|regenera|base|conversational/.test(n)) return 'Leve';
     return ({ 1: 'Prova', 2: 'Longão', 3: 'Intervalado' })[wt] || 'Corrida';
   }
+  const diaCurto = iso => `${DOW[(dateOf(iso).getDay() + 6) % 7]}, ${toBRs(iso)}`;
+  const fmtHM = min => { min = Math.round(min || 0); return min >= 60 ? `${Math.floor(min / 60)}h${pad(min % 60)}` : `${min} min`; };
+  const tituloAtiv = r => r.nome || (r.modalidade === 'corrida' && r.tipo && !['Corrida', 'Outro'].includes(r.tipo) ? `Corrida · ${r.tipo}` : E.mod(r.modalidade).nome);
+  function linhaAtiv(r) {
+    const M = E.mod(r.modalidade), c = infoAtiv(r);
+    const partes = [diaCurto(r.data) + (r.hora ? ' · ' + r.hora : ''), r.seg ? fmtTempo(r.seg) : '', r.km > 0 && M.dist ? `${f1(r.km)} km` : '', E.ritmoTxt(r), r.fc ? `♥ ${f0(r.fc)}` : ''].filter(Boolean);
+    const et = [r.fonte === 'strava' ? 'Strava' : '', r.dup ? 'repetida (já veio do Strava)' : '', r.junto ? 'junto da musculação' : ''].filter(Boolean);
+    return `<button type="button" class="atv" data-act="atv" data-id="${esc(r.id)}" aria-label="${esc(`${tituloAtiv(r)}, ${toBR(r.data)}, ${c.pts} pontos. Ver detalhes`)}">${E.selo(r.modalidade)}<span class="t"><b>${esc(tituloAtiv(r))}</b><small>${esc(partes.concat(et).join(' · '))}</small></span><span class="p${c.pts ? '' : ' zero'}">${c.pts}<small>pts</small></span></button>`;
+  }
   function renderCorrida() {
-    const rs = corridasArr(), hoje = todayIso(), ws = weekStartIso(hoje), mes = hoje.slice(0, 7), M = S.metas;
+    const rs = corridasArr(), at = atividadesArr(), hoje = todayIso(), ws = weekStartIso(hoje), M = S.metas;
     const kmSem = rs.filter(r => r.data >= ws).reduce((a, r) => a + r.km, 0);
-    const doMes = rs.filter(r => r.data.startsWith(mes)), kmMes = doMes.reduce((a, r) => a + r.km, 0);
-    const r30 = rs.filter(r => r.data >= addDays(hoje, -30) && r.seg > 0);
-    const km30 = r30.reduce((a, r) => a + r.km, 0), pace30 = km30 ? r30.reduce((a, r) => a + r.seg, 0) / km30 : null;
+    const ssSem = sess().filter(s => s.data >= ws && s.data <= hoje), atSem = at.filter(r => r.data >= ws && r.data <= hoje && !r.dup);
+    const minSem = minAtivosEntre(ws, hoje), ptsSem = ptsEsforcoEntre(ws, hoje);
     const maior = rs.reduce((b, r) => !b || r.km > b.km ? r : b, null);
     $('run-kpis').innerHTML = !S.any ? loadingKpis() :
-      kpi('Km na semana', `${f1(kmSem)} km`, `meta ${f1(M.km_semana)} km`, kmSem > 0 && kmSem >= M.km_semana ? 'good' : '') +
-      kpi(`Km em ${MESES[+mes.slice(5) - 1]}`, `${f1(kmMes)} km`, `${doMes.length} corrida${doMes.length === 1 ? '' : 's'}`) +
-      kpi('Pace médio (30 dias)', pace30 ? `${fmtPace(pace30)}<small> /km</small>` : '—', r30.length ? `${r30.length} corrida(s) com tempo` : 'sem corridas no período') +
-      kpi('Maior corrida', maior ? `${f1(maior.km)} km` : '—', maior ? `em ${toBR(maior.data)}` : 'nenhuma ainda');
-    const ws12 = semanas(12);
-    if (!rs.length) $('chart-km').innerHTML = emptyBox('Nenhuma corrida ainda', 'Conecte o Strava (o Runna envia para lá) ou registre uma corrida à mão.');
-    else barChart($('chart-km'), ws12.map(w => { const fim = addDays(w, 6); const km = rs.filter(r => r.data >= w && r.data <= fim).reduce((a, r) => a + r.km, 0); return { label: toBRs(w), segs: [{ v: r1(km), cls: 'run', title: `Semana de ${toBRs(w)}: ${f1(km)} km` }] }; }), { fmt: f1, meta: M.km_semana, metaLabel: `meta ${f1(M.km_semana)} km`, aria: 'Quilômetros por semana nas últimas 12 semanas.' });
-    $('strava-box').innerHTML = stravaCard(true);
-    // lista
-    const meses = [...new Set(rs.map(r => r.data.slice(0, 7)))];
+      kpi('Treinos na semana', String(ssSem.length + atSem.length), `${ssSem.length} de musculação · ${atSem.length} de outros esportes`) +
+      kpi('Tempo ativo na semana', fmtHM(minSem), 'a OMS recomenda 150 min', minSem >= 150 ? 'good' : '') +
+      kpi('Pontos de esforço', f0(ptsSem), 'nesta semana, já com o limite por dia') +
+      kpi('Corrida na semana', `${f1(kmSem)} km`, `meta ${f1(M.km_semana)} km`, kmSem > 0 && kmSem >= M.km_semana ? 'good' : '');
+    $('strava-box').innerHTML = stravaCard();
+    if (!S.amigo) renderModPick();
+    // lista de atividades
+    const mods = [...new Set(at.map(r => r.modalidade))];
+    if (S.ativMod !== 'todas' && !mods.includes(S.ativMod)) S.ativMod = 'todas';
+    $('ativ-mod').innerHTML = `<option value="todas">Todas</option>` + mods.map(m => `<option value="${m}" ${m === S.ativMod ? 'selected' : ''}>${esc(E.mod(m).nome)}</option>`).join('');
+    const porMod = S.ativMod === 'todas' ? at : at.filter(r => r.modalidade === S.ativMod);
+    const meses = [...new Set(porMod.map(r => r.data.slice(0, 7)))];
     if (S.runMes !== 'todos' && !meses.includes(S.runMes)) S.runMes = 'todos';
     $('run-mes').innerHTML = `<option value="todos">Todos</option>` + meses.map(m => `<option value="${m}" ${m === S.runMes ? 'selected' : ''}>${cap(mesNome(m))}</option>`).join('');
-    const list = S.runMes === 'todos' ? rs : rs.filter(r => r.data.startsWith(S.runMes));
-    $('runs-sub').textContent = list.length ? `${list.length} corrida${list.length === 1 ? '' : 's'} · ${f1(list.reduce((a, r) => a + r.km, 0))} km.` : '';
-    $('run-list').innerHTML = !list.length ? emptyBox('Sem corridas', 'Elas aparecem aqui quando vierem do Strava ou forem registradas ao lado.') :
-      `<div class="table-wrap"><table class="min-wide"><thead><tr><th>Data</th><th>Corrida</th><th class="n">Km</th><th class="n">Tempo</th><th class="n">Pace</th><th class="n">FC</th><th>Origem</th><th></th></tr></thead><tbody>${list.slice(0, 60).map(r => `<tr>
-        <td class="mono">${toBRs(r.data)}</td><td><b>${esc(r.tipo)}</b>${r.nome || r.obs ? `<div class="muted">${esc([r.nome, r.obs].filter(Boolean).join(' · '))}</div>` : ''}</td>
-        <td class="n">${f1(r.km)}</td><td class="n">${r.seg ? fmtTempo(r.seg) : '—'}</td><td class="n">${r.seg ? fmtPace(r.seg / r.km) : '—'}</td><td class="n">${r.fc ? f0(r.fc) : '—'}</td>
-        <td>${fonteChip(r.fonte)}</td><td class="acts">${r.fonte === 'strava' ? '' : edBtn('corridas', r.id) + ' ' + delBtn('corridas', r.id)}</td></tr>`).join('')}</tbody></table></div>`;
+    const list = S.runMes === 'todos' ? porMod : porMod.filter(r => r.data.startsWith(S.runMes));
+    const ptsL = list.reduce((a, r) => a + infoAtiv(r).pts, 0), minL = list.filter(r => !r.dup).reduce((a, r) => a + r.seg / 60, 0);
+    $('runs-sub').textContent = list.length ? `${list.length} atividade${list.length === 1 ? '' : 's'} · ${fmtHM(minL)} · ${f0(ptsL)} pontos. Toque numa para ver os detalhes.` : '';
+    const show = S.ativTodas ? list : list.slice(0, 30);
+    $('run-list').innerHTML = !list.length ? emptyBox('Nenhuma atividade ainda', S.amigo ? `${esc(S.amigo.nome)} ainda não registrou atividades.` : 'Registre ao lado ou conecte o Strava: tudo aparece aqui, com o ícone de cada esporte.') :
+      `<div class="atvs">${show.map(linhaAtiv).join('')}</div>${list.length > 30 ? `<div class="btn-row" style="margin-top:10px"><button class="btn small" type="button" data-act="ativ-todas">${S.ativTodas ? 'Mostrar só as 30 mais recentes' : `Mostrar todas (${list.length})`}</button></div>` : ''}`;
+    // esforço por semana
+    const ws12 = semanas(12), ss = sess();
+    if (!ss.length && !at.length) $('chart-esf').innerHTML = emptyBox('Sem treinos ainda', 'Registre um treino ou uma atividade para ver o esforço de cada semana.');
+    else barChart($('chart-esf'), ws12.map(w => {
+      const fim = addDays(w, 6);
+      const pm = ss.filter(s => s.data >= w && s.data <= fim).reduce((a, s) => a + infoSessao(s).pts, 0);
+      const pa = at.filter(r => r.data >= w && r.data <= fim).reduce((a, r) => a + infoAtiv(r).pts, 0);
+      return { label: toBRs(w), segs: [{ v: pm, cls: 'gym', title: `Semana de ${toBRs(w)}: ${pm} pontos de musculação` }, { v: pa, cls: 'run', title: `Semana de ${toBRs(w)}: ${pa} pontos de outros esportes` }] };
+    }), { aria: 'Pontos de esforço por semana nas últimas 12 semanas.' });
+    // modalidades (90 dias)
+    const ini90 = addDays(hoje, -90), agg = new Map();
+    const soma = (m, min, pts) => { const x = agg.get(m) || { n: 0, min: 0, pts: 0 }; x.n++; x.min += min; x.pts += pts; agg.set(m, x); };
+    for (const s of ss) if (s.data >= ini90) soma('musculacao', minSessao(s), infoSessao(s).pts);
+    for (const r of at) if (r.data >= ini90 && !r.dup) soma(r.modalidade, r.seg / 60, infoAtiv(r).pts);
+    const linhas = [...agg].sort((a, b) => b[1].pts - a[1].pts), mx = Math.max(1, ...linhas.map(x => x[1].pts));
+    $('mods-box').innerHTML = !linhas.length ? emptyBox('Nenhuma modalidade nos últimos 90 dias', 'Cada esporte que você praticar aparece aqui com o seu ícone.') :
+      `<div class="hbars">${linhas.map(([m, x]) => `<div class="hb"><div class="hb-top"><b style="display:inline-flex;align-items:center;gap:8px">${E.selo(m, 26)}${esc(E.mod(m).nome)}</b><span>${x.n}× · ${fmtHM(x.min)} · ${f0(x.pts)} pts</span></div><div class="hb-track"><i style="width:${Math.max(3, x.pts / mx * 100).toFixed(1)}%;background:${E.corVar(m)}"></i></div></div>`).join('')}</div>`;
+    // corrida: km por semana
+    if (!rs.length) $('chart-km').innerHTML = emptyBox('Nenhuma corrida ainda', 'Conecte o Strava (o Runna envia para lá) ou registre uma corrida.');
+    else barChart($('chart-km'), ws12.map(w => { const fim = addDays(w, 6); const km = rs.filter(r => r.data >= w && r.data <= fim).reduce((a, r) => a + r.km, 0); return { label: toBRs(w), segs: [{ v: r1(km), cls: 'run', title: `Semana de ${toBRs(w)}: ${f1(km)} km` }] }; }), { fmt: f1, meta: M.km_semana, metaLabel: `meta ${f1(M.km_semana)} km`, aria: 'Quilômetros de corrida por semana nas últimas 12 semanas.' });
     // pace
     const pr = rs.filter(r => r.seg > 0 && r.km >= 1).slice(0, 20).reverse();
     if (pr.length < 2) $('chart-pace').innerHTML = emptyBox('Poucos dados', 'O gráfico aparece com pelo menos duas corridas com tempo.');
@@ -939,20 +1073,66 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
       (bw ? row('Semana com mais km', `semana de ${toBR(bw[0])}`, `${f1(bw[1])} km`) : '') +
       row(`Total em ${ano}`, `${doAno.length} corrida${doAno.length === 1 ? '' : 's'}`, `${f1(doAno.reduce((a, r) => a + r.km, 0))} km`);
   }
-  $('run-mes').addEventListener('change', e => { S.runMes = e.target.value; renderCorrida(); });
-  function runPreview() {
-    const km = numOr($('r-km').value), seg = parseTempo($('r-tempo').value);
-    $('r-preview').innerHTML = km > 0 && seg > 0 ? `<span>Pace: <b>${fmtPace(seg / km)} /km</b></span><span>Velocidade: <b>${f1(km / (seg / 3600))} km/h</b></span>` : '<span>Pace e velocidade aparecem aqui.</span>';
+  $('run-mes').addEventListener('change', e => { S.runMes = e.target.value; S.ativTodas = false; renderCorrida(); });
+  $('ativ-mod').addEventListener('change', e => { S.ativMod = e.target.value; S.ativTodas = false; renderCorrida(); });
+
+  /* escolher a modalidade: as que você mais usa aparecem primeiro */
+  const MODS_FORM = E.LISTA.filter(m => m !== 'musculacao');
+  function renderModPick() {
+    const cont = {}; for (const r of S.corridas.values()) cont[r.modalidade] = (cont[r.modalidade] || 0) + 1;
+    const usados = Object.keys(cont).filter(m => MODS_FORM.includes(m)).sort((a, b) => cont[b] - cont[a]);
+    const ordem = [...new Set([...usados, ...MODS_FORM])];
+    let mostrar = S.modsMais ? ordem : ordem.slice(0, 8);
+    if (!mostrar.includes(S.rMod)) mostrar = [...mostrar.slice(0, 7), S.rMod];
+    $('r-mods').innerHTML = mostrar.map(m => `<button type="button" role="radio" data-mod="${m}" aria-checked="${m === S.rMod}" style="--mc:${E.corVar(m)}">${E.selo(m, 26)}${esc(E.mod(m).nome)}</button>`).join('')
+      + (ordem.length > 8 ? `<button type="button" class="mais" data-act="mods-mais">${S.modsMais ? 'Mostrar menos' : `+ ${ordem.length - 8} modalidades`}</button>` : '');
+    const M = E.mod(S.rMod);
+    $('r-km-wrap').hidden = !M.dist; $('r-tipo-wrap').hidden = S.rMod !== 'corrida';
+    const sb = $('f-run').querySelector('button[type="submit"]'); if (sb && !S.edit.corridas) sb.textContent = `Salvar ${M.nome.split(' · ')[0].toLowerCase()}`;
   }
-  ['r-km', 'r-tempo'].forEach(id => $(id).addEventListener('input', runPreview));
+  $('r-mods').addEventListener('click', e => { const b = e.target.closest('[data-mod]'); if (!b) return; S.rMod = b.dataset.mod; renderModPick(); runPreview(); });
+
+  /* dificuldade de 1 a 10 (tocar de novo no mesmo número tira a nota) */
+  const corRpe = n => n <= 3 ? 'var(--z2)' : n <= 6 ? 'var(--z3)' : n <= 8 ? 'var(--z4)' : 'var(--z5)';
+  const rpeCap = (v, dica) => v ? `<b>${v} · ${E.RPE_TXT[v]}</b>` : (dica || 'Toque num número: 1 é muito leve, 10 é o máximo que você aguenta.');
+  function renderRpe(cont, val, dica) {
+    const el = $(cont); if (!el) return;
+    el.innerHTML = `<div class="rpe" id="${cont}-g" data-val="${val || ''}" data-dica="${esc(dica || '')}" role="radiogroup" aria-label="Dificuldade de 1 a 10">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button type="button" role="radio" data-rpe="${n}" aria-checked="${n === val}" style="--rc:${corRpe(n)}" aria-label="${n}: ${E.RPE_TXT[n]}">${n}</button>`).join('')}</div><div class="rpe-cap" id="${cont}-g-cap">${rpeCap(val, dica)}</div>`;
+  }
+  const rpeVal = cont => { const g = $(cont + '-g'), v = g ? Number(g.dataset.val) : 0; return v >= 1 && v <= 10 ? v : null; };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.rpe [data-rpe]'); if (!b) return;
+    const g = b.closest('.rpe'), n = +b.dataset.rpe, v = Number(g.dataset.val) === n ? null : n;
+    g.dataset.val = v || '';
+    for (const x of g.querySelectorAll('[data-rpe]')) x.setAttribute('aria-checked', String(+x.dataset.rpe === v));
+    const capEl = $(g.id + '-cap'); if (capEl) capEl.innerHTML = rpeCap(v, g.dataset.dica);
+    g.dispatchEvent(new CustomEvent('rpe', { bubbles: true, detail: v }));
+  });
+
+  function runPreview() {
+    const M = E.mod(S.rMod), km = numOr($('r-km').value), seg = parseTempo($('r-tempo').value), fc = numOr($('r-fc').value), rpe = rpeVal('r-rpe');
+    if (!(seg > 0)) { $('r-preview').innerHTML = '<span>Coloque a duração para ver quantos pontos vale.</span>'; return; }
+    const c = E.calcular({ modalidade: S.rMod, seg, km: M.dist ? km : 0, fc, rpe }, S.perfil);
+    const rt = M.dist && km > 0 ? E.ritmoTxt({ modalidade: S.rMod, km, seg }) : '';
+    $('r-preview').innerHTML = `<span>Vale <b>${c.pts} pontos</b></span>${rt ? `<span>${M.ritmo === 'kmh' ? 'Velocidade' : 'Ritmo'}: <b>${rt}</b></span>` : ''}<span style="font-family:var(--font-body);font-size:12.5px;color:var(--muted)">${esc(E.textoCalc(c, M))}${c.base === 'padrao' ? '. Marque a dificuldade para ficar mais justo.' : ''}</span>`;
+  }
+  ['r-km', 'r-tempo', 'r-fc'].forEach(id => $(id).addEventListener('input', runPreview));
+  $('r-rpe').addEventListener('rpe', runPreview);
   $('f-run').addEventListener('submit', e => {
     e.preventDefault(); if (ocupado(e.currentTarget)) return;
-    const km = numOr($('r-km').value), seg = parseTempo($('r-tempo').value), data = $('r-data').value;
-    $('r-km').classList.toggle('invalid', !(km > 0)); $('r-tempo').classList.toggle('invalid', !(seg > 0));
-    if (!(km > 0) || !(seg > 0) || !isoOk(data)) return;
+    const M = E.mod(S.rMod), km = numOr($('r-km').value), seg = parseTempo($('r-tempo').value), data = $('r-data').value;
+    const kmTxt = $('r-km').value.trim(), kmOk = !M.dist || kmTxt === '' || km > 0;
+    $('r-km').classList.toggle('invalid', !kmOk); $('r-tempo').classList.toggle('invalid', !(seg > 0));
+    if (!(seg > 0) || !kmOk || !isoOk(data)) { $('r-status').textContent = !(seg > 0) ? 'Coloque a duração (ex.: 45:00 ou 1:10:00).' : !kmOk ? 'A distância precisa ser um número (ex.: 5,2).' : 'Escolha a data.'; return; }
     const oldR = S.edit.corridas && S.corridas.get(S.edit.corridas);
-    const doc = { data, km: Math.round(km * 100) / 100, seg, tipo: $('r-tipo').value, tipo_manual: true, fc: numOr($('r-fc').value), obs: $('r-obs').value.trim(), nome: oldR ? oldR.nome : '', fonte: oldR ? oldR.fonte : 'manual' };
-    travar($('f-run'), write('corridas', oldR ? oldR.id : uid('r'), doc).then(() => { modoEdicao('corridas', null); toast('Corrida salva.'); $('r-status').textContent = `Salva: ${f1(km)} km.`; ['r-km', 'r-tempo', 'r-fc', 'r-obs'].forEach(id => $(id).value = ''); runPreview(); }).catch(() => { $('r-status').textContent = 'Não salvou.'; }));
+    const rpe = rpeVal('r-rpe'), fc = numOr($('r-fc').value);
+    const base = oldR ? (({ id, ...x }) => x)(oldR) : { fonte: 'manual', nome: '', criado: Date.now() };
+    const doc = { ...base, data, modalidade: S.rMod, modalidade_manual: true, km: M.dist && km > 0 ? Math.round(km * 100) / 100 : 0, seg, tipo: S.rMod === 'corrida' ? $('r-tipo').value : '', tipo_manual: S.rMod === 'corrida', fc: fc > 30 && fc < 230 ? fc : null, rpe, rpe_manual: rpe != null, obs: $('r-obs').value.trim() };
+    travar($('f-run'), write('corridas', oldR ? oldR.id : uid('r'), doc).then(() => {
+      modoEdicao('corridas', null); toast(`${M.nome} salva.`);
+      $('r-status').textContent = `Salva: ${M.nome}, ${fmtTempo(seg)}.`;
+      ['r-km', 'r-tempo', 'r-fc', 'r-obs'].forEach(id => $(id).value = ''); renderRpe('r-rpe', null); runPreview(); renderModPick();
+    }).catch(() => { $('r-status').textContent = 'Não salvou.'; }));
   });
 
   /* ================= ALIMENTAÇÃO ================= */
@@ -1247,17 +1427,22 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     if (!(valor > 0) || !teste || !isoOk(data)) return;
     travar($('f-teste'), write('testes', uid('x'), { data, teste, valor, unidade: u, reps: u === 'kg' ? numOr($('x-reps').value) : null, obs: $('x-obs').value.trim() }).then(() => { toast('Registro salvo.'); $('x-status').textContent = `${teste}: ${fmtVal(valor, u)}.`; ['x-valor', 'x-reps', 'x-obs'].forEach(id => $(id).value = ''); }).catch(() => { $('x-status').textContent = 'Não salvou.'; }));
   });
-  const perfilIds = { nome: 'pf-nome', altura: 'pf-alt', nasc: 'pf-nasc', sexo: 'pf-sexo', obj: 'pf-obj', ativ: 'pf-ativ', peso_meta: 'pf-meta' };
+  const perfilIds = { nome: 'pf-nome', altura: 'pf-alt', nasc: 'pf-nasc', sexo: 'pf-sexo', obj: 'pf-obj', ativ: 'pf-ativ', peso_meta: 'pf-meta', fc_max: 'pf-fcmax', fc_rep: 'pf-fcrep' };
   function fillPerfil() {
     if (S.dirty.perfil) return;
     const P = S.perfil;
     for (const [k, id] of Object.entries(perfilIds)) { const v = P[k]; if (v == null || v === '') { if ($(id).tagName !== 'SELECT') $(id).value = ''; continue; } $(id).value = typeof v === 'number' ? fIn(v) : v; }
+    const fc = E.fcParams(P);
+    $('pf-fcmax-dica').textContent = fc.estimada ? (fc.idade ? `Estimada pela idade: ${fc.max} bpm. Se souber a sua, preencha.` : 'Coloque o nascimento (ou a sua FC máxima) para medir o esforço pelo batimento.') : 'Usada para medir o esforço pelo batimento.';
   }
   $('f-perfil').addEventListener('input', () => { S.dirty.perfil = true; });
   $('f-perfil').addEventListener('submit', e => {
     e.preventDefault(); if (ocupado(e.currentTarget)) return;
-    const alt = numOr($('pf-alt').value), meta = numOr($('pf-meta').value);
-    const doc = { nome: $('pf-nome').value.trim(), altura: alt > 80 && alt < 250 ? alt : null, nasc: isoOk($('pf-nasc').value) || null, sexo: $('pf-sexo').value || null, obj: $('pf-obj').value, ativ: $('pf-ativ').value, peso_meta: meta > 20 && meta < 400 ? meta : null };
+    const alt = numOr($('pf-alt').value), meta = numOr($('pf-meta').value), fmax = numOr($('pf-fcmax').value), frep = numOr($('pf-fcrep').value);
+    const okMax = !$('pf-fcmax').value.trim() || (fmax > 120 && fmax < 230), okRep = !$('pf-fcrep').value.trim() || (frep > 30 && frep < 110);
+    $('pf-fcmax').classList.toggle('invalid', !okMax); $('pf-fcrep').classList.toggle('invalid', !okRep);
+    if (!okMax || !okRep) { $('pf-status').textContent = 'Confira a FC: a máxima fica entre 120 e 230 bpm, a de repouso entre 30 e 110.'; return; }
+    const doc = { nome: $('pf-nome').value.trim(), altura: alt > 80 && alt < 250 ? alt : null, nasc: isoOk($('pf-nasc').value) || null, sexo: $('pf-sexo').value || null, obj: $('pf-obj').value, ativ: $('pf-ativ').value, peso_meta: meta > 20 && meta < 400 ? meta : null, fc_max: okMax && fmax ? Math.round(fmax) : null, fc_rep: okRep && frep ? Math.round(frep) : null };
     travar($('f-perfil'), write('config', 'perfil', doc).then(() => { S.dirty.perfil = false; $('pf-status').textContent = 'Perfil salvo.'; toast('Perfil salvo.'); }).catch(() => { $('pf-status').textContent = 'Não salvou.'; }));
   });
 
@@ -1318,45 +1503,103 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     }
     return null;
   }
+  /* resumo de uma atividade do Strava (vale para qualquer esporte) */
   function mapStrava(a) {
     if (!a || typeof a !== 'object') return null;
-    const type = String(a.sport_type || a.type || a.activity_type || a.sportType || '');
-    const nome = String(a.name || a.title || '');
-    if (type ? !/run/i.test(type) : !/run|corrida/i.test(nome)) return null;
-    const id = a.id ?? a.activity_id ?? a.activityId; if (id == null) return null;
-    let km = null;
-    if (a.distance_km != null) km = nn(a.distance_km);
-    else { const d = nn(a.distance ?? a.distance_m ?? a.distance_meters); if (d != null) km = d > 250 ? d / 1000 : d; }
-    if (!km || km <= 0) return null;
-    let seg = a.moving_time ?? a.elapsed_time ?? a.duration ?? a.moving_time_s;
-    seg = typeof seg === 'string' && seg.includes(':') ? parseTempo(seg) : nn(seg);
-    const data = isoOk(String(a.start_date_local || a.start_date || a.date || a.startDate || '').slice(0, 10));
-    if (!data) return null;
-    return { strava_id: String(id), data, km: Math.round(km * 100) / 100, seg: seg > 0 ? Math.round(seg) : 0, nome: nome.slice(0, 120), fc: nn(a.average_heartrate ?? a.avg_heartrate), elev: nn(a.total_elevation_gain ?? a.elevation_gain), tipo: tipoCorrida(nome, a.workout_type) };
+    const id = a.id ?? a.activity_id; if (id == null || !/^\d{1,20}$/.test(String(id))) return null;
+    const tipo = String(a.sport_type || a.type || ''), nome = String(a.name || '').slice(0, 120);
+    const ini = String(a.start_date_local || a.start_date || ''), data = isoOk(ini.slice(0, 10)); if (!data) return null;
+    const modalidade = E.modDoStrava(tipo, nome);
+    const dist = nn(a.distance), seg = nn(a.moving_time) || nn(a.elapsed_time) || 0;
+    const t = Date.parse(a.start_date || ini);
+    return {
+      strava_id: String(id), data, hora: /T\d\d:\d\d/.test(ini) ? ini.slice(11, 16) : '', nome, esporte: tipo, modalidade,
+      km: dist > 0 ? Math.round(dist / 10) / 100 : 0, seg: seg > 0 ? Math.round(seg) : 0, seg_total: nn(a.elapsed_time),
+      fc: nn(a.average_heartrate), fc_max: nn(a.max_heartrate), elev: nn(a.total_elevation_gain), vel_max: nn(a.max_speed), cad: nn(a.average_cadence), watts: nn(a.average_watts), kj: nn(a.kilojoules),
+      rpe_strava: nn(a.perceived_exertion), esforco_strava: nn(a.suffer_score), tipo: modalidade === 'corrida' ? tipoCorrida(nome, a.workout_type) : '',
+      inicio: Number.isFinite(t) ? Math.round(t / 1000) : null,
+    };
   }
+  /* junta o que veio do Strava com o que já estava salvo, sem perder o que você ajustou (modalidade, dificuldade, observação) */
+  function mesclarStrava(cur, m) {
+    const base = cur ? (({ id, ...x }) => x)(cur) : {};
+    const doc = { ...base, ...m, fonte: 'strava' };
+    if (cur && cur.modalidade_manual) doc.modalidade = cur.modalidade;
+    if (cur && cur.tipo_manual) doc.tipo = cur.tipo;
+    if (cur && cur.rpe_manual) doc.rpe = cur.rpe;
+    else if (nn(m.rpe_strava) >= 1) doc.rpe = Math.min(10, Math.round(m.rpe_strava));
+    doc.obs = cur ? cur.obs : '';
+    return doc;
+  }
+  const RESUMO_STRAVA = ['data', 'hora', 'nome', 'modalidade', 'km', 'seg', 'fc', 'fc_max', 'elev', 'rpe'];
+  function aplicarDetalhe(it) {
+    const id = 'strava-' + it.id, cur = S.corridas.get(id); if (!cur) return Promise.resolve();
+    if (it.erro) return write('corridas', id, { detalhe: 'sem' }, 'update', true);
+    const a = it.a || {}, ops = [];
+    const upd = {
+      detalhe: 1, tem_trilha: !!it.trilha, fc_hist: Array.isArray(it.hist) && it.hist.length === 36 ? it.hist : null,
+      kcal: nn(a.calories), fc: nn(a.average_heartrate) ?? cur.fc, fc_max: nn(a.max_heartrate) ?? cur.fc_max, cad: nn(a.average_cadence) ?? cur.cad, watts: nn(a.average_watts) ?? cur.watts,
+      vel_max: nn(a.max_speed) ?? cur.vel_max, elev: nn(a.total_elevation_gain) ?? cur.elev, aparelho: str(a.device_name).slice(0, 60), esforco_strava: nn(a.suffer_score) ?? cur.esforco_strava,
+    };
+    if (!cur.rpe_manual && nn(a.perceived_exertion) >= 1) upd.rpe = Math.min(10, Math.round(a.perceived_exertion));
+    if (it.trilha || a.map_polyline || (a.splits && a.splits.length)) ops.push(write('trilhas', id, { ...(it.trilha || {}), mapa: str(a.map_polyline).slice(0, 12000), voltas: Array.isArray(a.splits) ? a.splits.slice(0, 80) : [], descricao: str(a.description).slice(0, 600) }, 'set', true));
+    ops.push(write('corridas', id, upd, 'update', true));
+    return Promise.all(ops);
+  }
+  const stravaFaltam = () => [...S.corridas.values()].filter(r => r.fonte === 'strava' && r.strava_id && !r.detalhe).sort(ordemAtiv);
   async function stravaSync(auto = false) {
     if (S.busy.strava || S.amigo) return;
     if (!S.db || !S.canWrite) { if (!auto) { setCx('strava', 'Sem permissão para salvar dados aqui.', 'bad'); renderTab(); } return; }
-    S.busy.strava = true; if (!auto) renderTab();
+    S.busy.strava = true; S.stravaProg = 'Buscando a lista de atividades…'; if (!auto) renderTab();
+    const prog = t => { S.stravaProg = t; for (const el of document.querySelectorAll('.strava-prog span:last-child')) el.textContent = t; };
     try {
-      const r = await H.func('strava-atividades');
-      const acts = findActivities(r.atividades);
-      if (!acts) throw { code: 'parse', message: 'O Strava respondeu num formato que o site não reconheceu.' };
-      const ops = []; let novas = 0, atual = 0, corridas = 0;
-      for (const a of acts) {
-        const m = mapStrava(a); if (!m) continue; corridas++;
-        const id = 'strava-' + m.strava_id, cur = S.corridas.get(id);
-        const doc = { ...m, fonte: 'strava', tipo: cur && cur.tipo_manual ? cur.tipo : m.tipo, tipo_manual: !!(cur && cur.tipo_manual), obs: cur ? cur.obs : '' };
-        if (!cur) { novas++; ops.push(write('corridas', id, doc)); }
-        else if (cur.km !== doc.km || cur.seg !== doc.seg || cur.data !== doc.data || cur.nome !== doc.nome) { atual++; ops.push(write('corridas', id, doc)); }
+      /* 1. a lista: na primeira vez, todo o histórico; depois, só o que é novo (com folga de 14 dias) */
+      const tudo = !S.sync.strava_tudo;
+      const ultimo = Math.max(0, ...[...S.corridas.values()].filter(r => r.fonte === 'strava' && r.inicio).map(r => r.inicio));
+      const depois = tudo || !ultimo ? 0 : ultimo - 14 * 86400;
+      const acts = [];
+      for (let pagina = 1; pagina <= 40; pagina++) {
+        const r = await H.func('strava-atividades', tudo || !depois ? { tudo: true, pagina, por: 200 } : { depois, pagina, por: 200 });
+        const lote = findActivities(r.atividades);
+        if (!lote) throw { code: 'parse', message: 'O Strava respondeu num formato que o site não reconheceu.' };
+        acts.push(...lote); prog(`Lista do Strava: ${acts.length} atividade${acts.length === 1 ? '' : 's'}…`);
+        if (lote.length < 200) break;
       }
-      const falhasS = (await Promise.allSettled(ops)).filter(x => x.status === 'rejected').length;
-      if (falhasS) throw { code: 'parse', message: `${falhasS} corrida(s) não salvaram. Tente sincronizar de novo.` };
-      await syncMeta({ strava_at: Date.now() });
-      setCx('strava', novas ? `${novas} corrida${novas === 1 ? ' nova' : 's novas'} do Strava${atual ? `, ${atual} atualizada(s)` : ''}.` : corridas ? 'Nenhuma corrida nova.' : 'O Strava não devolveu corridas dos últimos 4 meses.', 'good');
-      if (auto && novas) toast(`${novas} corrida(s) nova(s) do Strava.`);
-    } catch (e) { if (!auto) setCx('strava', cxMsg('Strava', e), 'bad'); }
-    finally { S.busy.strava = false; renderTab(); }
+      const ops = []; let novas = 0, atual = 0;
+      for (const a of acts) {
+        const m = mapStrava(a); if (!m) continue;
+        const id = 'strava-' + m.strava_id, cur = S.corridas.get(id), doc = mesclarStrava(cur, m);
+        if (!cur) novas++;
+        else if (RESUMO_STRAVA.some(k => (cur[k] ?? null) !== (doc[k] ?? null)) || cur.esporte !== doc.esporte || cur.inicio !== doc.inicio) atual++;
+        else continue;
+        ops.push(write('corridas', id, doc));
+      }
+      const falhas = (await Promise.allSettled(ops)).filter(x => x.status === 'rejected').length;
+      if (falhas) throw { code: 'parse', message: `${falhas} atividade(s) não salvaram. Tente sincronizar de novo.` };
+      await new Promise(ok => setTimeout(ok, 50));
+      /* 2. os detalhes (batimentos, ritmo, percurso): o Strava libera ~100 pedidos a cada 15 min, então vai aos poucos */
+      const LIM = auto ? 12 : 30, tentados = new Set();
+      let feitos = 0, parou = '';
+      while (feitos < LIM) {
+        const lote = stravaFaltam().filter(r => !tentados.has(r.strava_id)).slice(0, 6);
+        if (!lote.length) break;
+        lote.forEach(r => tentados.add(r.strava_id));
+        prog(`Trazendo batimentos e detalhes: ${feitos} de ${Math.min(LIM, feitos + stravaFaltam().length)}…`);
+        const r = await H.func('strava-detalhes', { ids: lote.map(x => x.strava_id) });
+        await Promise.allSettled((r.itens || []).map(aplicarDetalhe));
+        feitos += (r.itens || []).length;
+        if (r.parou) { parou = r.parou; break; }
+        if (!(r.itens || []).length) break;
+        if (r.uso && r.uso.u15 >= r.uso.l15 - 14) { parou = 'rate_limited'; break; }
+      }
+      await syncMeta({ strava_at: Date.now(), strava_tudo: true });
+      await new Promise(ok => setTimeout(ok, 50));
+      const faltam = stravaFaltam().length;
+      const partes = [novas ? `${novas} atividade${novas === 1 ? ' nova' : 's novas'}` : 'Nenhuma atividade nova', atual ? `${atual} atualizada${atual === 1 ? '' : 's'}` : '', feitos ? `${feitos} com batimentos e detalhes` : ''].filter(Boolean);
+      setCx('strava', `${partes.join(', ')}.${faltam ? ` Faltam detalhes de ${faltam}: o Strava limita os pedidos a cada 15 minutos, então toque em Sincronizar de novo daqui a pouco (o site também continua sozinho quando você abre).` : ''}`, parou && faltam ? '' : 'good');
+      if (auto && novas) toast(`${novas} atividade(s) nova(s) do Strava.`);
+    } catch (e) { if (!auto) setCx('strava', e && e.code === 'rate_limited' ? 'O Strava pediu uma pausa (limite de pedidos). Tente de novo em 15 minutos: o que já veio está salvo.' : cxMsg('Strava', e), 'bad'); }
+    finally { S.busy.strava = false; S.stravaProg = ''; renderTab(); }
   }
   function stravaConectar() {
     const st = S.integ && S.integ.strava;
@@ -1376,12 +1619,12 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     try {
       const r = await H.func('strava-trocar', { code });
       await carregarInteg(true);
-      setCx('strava', `Conectado como ${r.atleta || 'você'}. Buscando corridas…`, 'good'); renderTab();
+      setCx('strava', `Conectado como ${r.atleta || 'você'}. Buscando os seus treinos…`, 'good'); renderTab();
       stravaSync(false);
     } catch (e) { setCx('strava', cxMsg('Strava', e), 'bad'); renderTab(); }
   }
   function stravaCard() {
-    const s = S.sync, n = [...S.corridas.values()].filter(r => r.fonte === 'strava').length, busy = S.busy.strava, msg = S.cx.strava;
+    const s = S.sync, n = [...S.corridas.values()].filter(r => r.fonte === 'strava').length, busy = S.busy.strava, msg = S.cx.strava, faltam = stravaFaltam().length;
     const st = (S.integ && S.integ.strava) || {};
     const m = msg ? `<p class="msg ${msg.cls}">${esc(msg.t)}</p>` : '';
     if (H.demo) return `<div class="cx"><div class="cx-status"><span class="chip">Desligado na demonstração</span></div><p class="note">Com o site publicado, cada amigo conecta o próprio Strava aqui.</p></div>`;
@@ -1400,13 +1643,14 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
           <label class="field"><span>Client Secret</span><input class="mono" id="sa-sec" type="password" autocomplete="off"></label></div>
           <div class="btn-row"><button class="btn" type="submit">Salvar app do Strava</button></div></form>`}
         <div class="btn-row"><button class="btn primary" type="button" data-act="strava-conectar" ${st.client_id ? '' : 'disabled'}>Conectar com o Strava</button>${st.app_proprio ? '<button class="btn ghost small" type="button" data-act="strava-trocar-app">Trocar app</button>' : ''}</div>
-        <p class="note">Corridas do Strava aparecem só para você: pela regra do Strava, elas não entram no ranking nem no hub que os amigos veem. Para competir, lance a corrida em Corrida → Registrar corrida.</p>
+        <p class="note">Depois de conectar, o site traz todos os seus treinos do Strava (qualquer esporte), com batimentos, ritmo e percurso. Eles contam no ranking e os amigos do grupo veem os detalhes.</p>
       </div>`;
     }
     return `<div class="cx">
-      <div class="cx-status">${s.strava_at ? `<span class="chip good">Sincronizado ${quando(s.strava_at)}</span>` : '<span class="chip">Conectado</span>'}<span class="chip">${esc(st.atleta || 'Strava')}</span><span class="chip">${n} corrida${n === 1 ? '' : 's'} do Strava</span></div>${m}
-      <p class="note">As corridas do Strava ficam só com você (regra do Strava): não contam no ranking do grupo. O site confere o Strava sozinho a cada 3 horas quando você abre.</p>
-      <div class="btn-row"><button class="btn primary" type="button" data-act="strava-sync" ${busy ? 'disabled' : ''}>${busy ? '<span class="spin"></span>Sincronizando…' : 'Sincronizar corridas'}</button><button class="btn ghost" type="button" data-act="strava-desconectar">Desconectar</button></div>
+      <div class="cx-status">${s.strava_at ? `<span class="chip good">Sincronizado ${quando(s.strava_at)}</span>` : '<span class="chip">Conectado</span>'}<span class="chip">${esc(st.atleta || 'Strava')}</span><span class="chip">${n} atividade${n === 1 ? '' : 's'} do Strava</span>${faltam && !busy ? `<span class="chip warn">${faltam} sem os detalhes ainda</span>` : ''}</div>${m}
+      ${busy ? `<p class="msg strava-prog"><span class="spin"></span> <span>${esc(S.stravaProg || 'Sincronizando…')}</span></p>` : ''}
+      <p class="note">${s.strava_tudo ? 'Traz os treinos novos e completa batimentos, ritmo, calorias e percurso dos que faltam.' : 'Na primeira vez, traz todo o seu histórico do Strava.'} Tudo conta no ranking e aparece para o grupo. O site confere o Strava sozinho a cada 3 horas quando você abre.</p>
+      <div class="btn-row"><button class="btn primary" type="button" data-act="strava-sync" ${busy ? 'disabled' : ''}>${busy ? '<span class="spin"></span>Sincronizando…' : 'Sincronizar com o Strava'}</button><button class="btn ghost" type="button" data-act="strava-desconectar">Desconectar</button></div>
     </div>`;
   }
   function notionCard() {
@@ -1490,7 +1734,8 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
   }
 
   /* ================= RANKING ================= */
-  const PONTOS = { treino: 10, treinoMaxDia: 2, km: 3, kmMaxDia: 21, prot: 4, kcal: 3, agua: 2, bonusTreinos: 15, bonusKm: 15 };
+  /* pontos: esforço (carga/10, com limite por dia) + constância + dieta + bônus da semana. Os mesmos números para todos. */
+  const PONTOS = { diaAtivo: 5, cargaAtivo: 100, prot: 6, kcal: 4, agua: 3, bonusDias: 25, diasSemana: 4, bonusMin: 20, minSemana: 150, bonusVariedade: 10, variedade: 3 };
   const CORES_ESCURO = { '#2a78d6': '#3987e5', '#eb6834': '#d95926', '#1baf7a': '#199e70', '#eda100': '#c98500', '#e87ba4': '#d55181', '#008300': '#008300', '#6250d6': '#9085e9', '#e34948': '#e66767' };
   const escuro = () => getComputedStyle(document.documentElement).colorScheme === 'dark';
   const corSerie = c => { const k = String(c || '#2a78d6').toLowerCase(); return escuro() ? (CORES_ESCURO[k] || k) : k; };
@@ -1510,44 +1755,57 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     R.carregando = true; R.erro = '';
     try {
       const [membros, metas, dias] = await Promise.all([H.membros(), H.metasMembros(), H.ranking(ini, per.fim)]);
-      R.dados = { ini, membros, metas: Object.fromEntries((metas || []).map(m => [m.user_id, m.data || {}])), dias: (dias || []).map(d => ({ ...d, dia: String(d.dia).slice(0, 10), km: Number(d.km) || 0, n_treinos: Number(d.n_treinos) || 0, n_corridas: Number(d.n_corridas) || 0 })) };
+      R.dados = { ini, membros, metas: Object.fromEntries((metas || []).map(m => [m.user_id, m.data || {}])), dias: (dias || []).map(d => ({ ...d, dia: String(d.dia).slice(0, 10), km: Number(d.km) || 0, n_treinos: Number(d.n_treinos) || 0, n_corridas: Number(d.n_corridas) || 0,
+        carga: d.carga != null ? Number(d.carga) || 0 : (Number(d.n_treinos) || 0) * 315 + (Number(d.km) || 0) * 36, n_ativ: Number(d.n_ativ) || 0, minutos: Number(d.minutos) || 0, modalidades: Array.isArray(d.modalidades) ? d.modalidades.filter(Boolean) : [] })) };
       R.chave = chave; R.t = Date.now(); S.membros = membros;
     } catch (e) { R.erro = navigator.onLine ? 'Não consegui atualizar o ranking agora.' : 'Sem internet: o ranking precisa de conexão.'; }
     finally { R.carregando = false; if (S.tab === 'ranking') renderRanking(); }
   }
   const metasDe = uid => { const m = { ...DEF_METAS }, d = (S.rank.dados && S.rank.dados.metas[uid]) || {}; for (const k of Object.keys(DEF_METAS)) if (typeof d[k] === 'number' && d[k] > 0) m[k] = d[k]; return m; };
   function pontuar(uid, a, b) {
-    const M = metasDe(uid), r = { treinos: 0, km: 0, corridas: 0, prot: 0, kcal: 0, agua: 0, bonus: 0, pts: 0 };
+    const r = { treinos: 0, ativ: 0, km: 0, corridas: 0, carga: 0, esforco: 0, dias: 0, min: 0, prot: 0, kcal: 0, agua: 0, bonus: 0, pts: 0, mods: new Set() };
     const sem = new Map();
     for (const d of S.rank.dados.dias) {
       if (d.uid !== uid || d.dia < a || d.dia > b) continue;
-      const t = Math.min(d.n_treinos, PONTOS.treinoMaxDia), km = Math.min(d.km, PONTOS.kmMaxDia);
-      r.treinos += d.n_treinos; r.km += d.km; r.corridas += d.n_corridas;
+      const e = E.ptsDia(d.carga), ativo = d.carga >= PONTOS.cargaAtivo;
+      r.treinos += d.n_treinos; r.ativ += d.n_ativ; r.km += d.km; r.corridas += d.n_corridas; r.carga += d.carga; r.esforco += e; r.min += d.minutos;
+      if (ativo) r.dias++;
       if (d.prot_ok) r.prot++; if (d.kcal_ok) r.kcal++; if (d.agua_ok) r.agua++;
-      r.pts += t * PONTOS.treino + km * PONTOS.km + (d.prot_ok ? PONTOS.prot : 0) + (d.kcal_ok ? PONTOS.kcal : 0) + (d.agua_ok ? PONTOS.agua : 0);
-      const w = weekStartIso(d.dia), s = sem.get(w) || { t: 0, km: 0 }; s.t += t; s.km += d.km; sem.set(w, s);
+      d.modalidades.forEach(m => r.mods.add(m));
+      r.pts += e + (ativo ? PONTOS.diaAtivo : 0) + (d.prot_ok ? PONTOS.prot : 0) + (d.kcal_ok ? PONTOS.kcal : 0) + (d.agua_ok ? PONTOS.agua : 0);
+      const w = weekStartIso(d.dia), s = sem.get(w) || { dias: 0, min: 0, mods: new Set() };
+      if (ativo) s.dias++; s.min += d.minutos; d.modalidades.forEach(m => s.mods.add(m)); sem.set(w, s);
     }
-    for (const s of sem.values()) { if (s.t >= M.treinos_semana) r.bonus += PONTOS.bonusTreinos; if (s.km >= M.km_semana) r.bonus += PONTOS.bonusKm; }
-    r.pts = Math.round(r.pts + r.bonus);
+    for (const s of sem.values()) {
+      if (s.dias >= PONTOS.diasSemana) r.bonus += PONTOS.bonusDias;
+      if (s.min >= PONTOS.minSemana) r.bonus += PONTOS.bonusMin;
+      if (s.mods.size >= PONTOS.variedade) r.bonus += PONTOS.bonusVariedade;
+    }
+    r.pts = Math.round(r.pts + r.bonus); r.esforco = Math.round(r.esforco);
     return r;
   }
+  /* semanas seguidas com pelo menos 4 dias ativos */
   function sequencia(uid) {
-    const D = S.rank.dados, M = metasDe(uid), porSem = new Map();
-    for (const d of D.dias) if (d.uid === uid) { const w = weekStartIso(d.dia); porSem.set(w, (porSem.get(w) || 0) + Math.min(d.n_treinos, PONTOS.treinoMaxDia)); }
+    const D = S.rank.dados, porSem = new Map();
+    for (const d of D.dias) if (d.uid === uid && d.carga >= PONTOS.cargaAtivo) { const w = weekStartIso(d.dia); porSem.set(w, (porSem.get(w) || 0) + 1); }
     let w = weekStartIso(todayIso()), n = 0;
-    if ((porSem.get(w) || 0) < M.treinos_semana) w = addDays(w, -7);
+    if ((porSem.get(w) || 0) < PONTOS.diasSemana) w = addDays(w, -7);
     const limite = weekStartIso(D.ini);
-    while (w >= limite && (porSem.get(w) || 0) >= M.treinos_semana) { n++; w = addDays(w, -7); }
+    while (w >= limite && (porSem.get(w) || 0) >= PONTOS.diasSemana) { n++; w = addDays(w, -7); }
     return { n, mais: w < limite };
   }
   function renderRanking() {
     for (const b of $('rank-seg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.p === S.rank.p ? 'true' : 'false');
     $('rank-regras').innerHTML = [
-      `Cada treino de musculação: <b>${PONTOS.treino} pontos</b> (até ${PONTOS.treinoMaxDia} por dia).`,
-      `Cada km de corrida lançada à mão: <b>${PONTOS.km} pontos</b> (até ${PONTOS.kmMaxDia} km por dia). Corridas do Strava não entram (regra do Strava).`,
-      `Dia com a proteína batida: <b>${PONTOS.prot}</b> · calorias a até 10% da meta: <b>${PONTOS.kcal}</b> · água batida: <b>${PONTOS.agua}</b>.`,
-      `Semana com a meta de treinos batida: <b>+${PONTOS.bonusTreinos}</b> · com a meta de km batida: <b>+${PONTOS.bonusKm}</b>. Cada um compete com as próprias metas.`,
-      'Quem não compartilha a alimentação também pontua: o grupo só vê se a meta do dia foi batida, sem os números.',
+      '<b>Esforço</b>: cada treino, de qualquer esporte, vira uma <b>carga = minutos × intensidade (1 a 10)</b>. Cada 10 de carga vale 1 ponto.',
+      'A intensidade vem do <b>batimento</b> quando ele existe (Strava ou FC média), medido contra a <b>sua</b> FC máxima e de repouso: quem está em forma não sai perdendo. Sem batimento, vale a <b>dificuldade que você marcou</b>; sem nota, o padrão da modalidade.',
+      'Cada modalidade tem o seu limite de dificuldade (caminhada vai até 7, yoga até 6, luta e funcional até 10), e trilha, corrida e bike ganham minutos a mais pela subida.',
+      'Na musculação, o tempo conta até 5 min por série feita: mais exercícios e séries rendem mais, e ficar parado no celular não conta.',
+      `<b>Limite por dia</b>: até 60 pontos de esforço contam cheio; acima disso, metade, até 90. Treinar com constância rende mais que um dia exagerado.`,
+      `<b>Dia ativo</b> (carga ${PONTOS.cargaAtivo}+, uns 20 min moderados): <b>+${PONTOS.diaAtivo}</b>. Dieta: proteína batida <b>+${PONTOS.prot}</b> · calorias a até 10% da meta <b>+${PONTOS.kcal}</b> · água <b>+${PONTOS.agua}</b>.`,
+      `<b>Bônus da semana</b>: ${PONTOS.diasSemana}+ dias ativos <b>+${PONTOS.bonusDias}</b> · ${PONTOS.minSemana}+ min de treino (recomendação da OMS) <b>+${PONTOS.bonusMin}</b> · ${PONTOS.variedade}+ modalidades diferentes <b>+${PONTOS.bonusVariedade}</b>.`,
+      'Exemplos: 30 min de caminhada leve ≈ 9 pts · 45 min de corrida moderada ≈ 27 · 60 min de musculação puxada (20 séries, dificuldade 8) ≈ 48 · 90 min de futebol ≈ 63.',
+      'Atividade lançada à mão que também veio do Strava conta uma vez só. Quem não compartilha a alimentação também pontua: o grupo só vê se a meta do dia foi batida.',
     ].map(t => `<li>${t}</li>`).join('');
     const R = S.rank;
     if (!R.dados) {
@@ -1558,7 +1816,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     }
     carregarRanking();
     const per = periodoRank(R.p), eu = H.eu.uid, ms = R.dados.membros;
-    const lista = ms.map(m => ({ m, r: pontuar(m.user_id, per.ini, per.fim) })).sort((a, b) => b.r.pts - a.r.pts || b.r.treinos - a.r.treinos || a.m.nome.localeCompare(b.m.nome));
+    const lista = ms.map(m => ({ m, r: pontuar(m.user_id, per.ini, per.fim) })).sort((a, b) => b.r.pts - a.r.pts || b.r.dias - a.r.dias || a.m.nome.localeCompare(b.m.nome));
     const max = Math.max(1, ...lista.map(x => x.r.pts));
     $('rank-sub').textContent = `Pontos ${per.nome} (${toBRs(per.ini)} a ${toBRs(per.fim)}).${R.erro ? ' ' + R.erro : ''}`;
     let pos = 0, ant = null;
@@ -1571,7 +1829,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
         <div class="who"><span class="av lg" style="background:${esc(cor)}" aria-hidden="true">${esc((m.nome || '?').charAt(0))}</span><b>${esc(m.nome)}</b>${me ? '<span class="chip info">você</span>' : ''}</div>
         <div class="pts">${f0(r.pts)}<small>pontos</small></div>
         <div class="bar" aria-hidden="true"><i style="width:${Math.max(r.pts ? 2 : 0, r.pts / max * 100).toFixed(1)}%;background:${esc(cor)}"></i></div>
-        <div class="det"><span class="chip">${pl(r.treinos, 'treino', 'treinos')}</span><span class="chip">${f1(r.km)} km</span><span class="chip">proteína: ${pl(r.prot, 'dia', 'dias')}</span><span class="chip">calorias: ${pl(r.kcal, 'dia', 'dias')}</span><span class="chip">água: ${pl(r.agua, 'dia', 'dias')}</span>${r.bonus ? `<span class="chip good">+${r.bonus} de bônus</span>` : ''}${me ? '' : `<button class="btn small" type="button" data-act="amigo-ver" data-uid="${esc(m.user_id)}">Ver hub</button>`}</div>
+        <div class="det">${r.mods.size ? `<span class="mods-ic" aria-label="Modalidades: ${esc([...r.mods].map(x => E.mod(x).nome).join(', '))}">${[...r.mods].slice(0, 8).map(x => E.selo(x, 24)).join('')}</span>` : ''}<span class="chip info">${f0(r.esforco)} de esforço</span><span class="chip">${pl(r.dias, 'dia ativo', 'dias ativos')}</span><span class="chip">${fmtHM(r.min)}</span><span class="chip">${pl(r.treinos + r.ativ, 'treino', 'treinos')}</span>${r.km ? `<span class="chip">${f1(r.km)} km de corrida</span>` : ''}<span class="chip">dieta: ${r.prot + r.kcal + r.agua} meta${r.prot + r.kcal + r.agua === 1 ? '' : 's'}</span>${r.bonus ? `<span class="chip good">+${r.bonus} de bônus</span>` : ''}${me ? '' : `<button class="btn small" type="button" data-act="amigo-ver" data-uid="${esc(m.user_id)}">Ver hub</button>`}</div>
       </div>`;
     }).join('')}</div>${ms.length < 2 ? `<p class="note" style="margin-top:12px">Por enquanto só você está no grupo. Mande para os amigos o endereço do site e o código de convite: eles criam a conta e aparecem aqui.</p>` : ''}`;
     // categorias
@@ -1581,10 +1839,13 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
       return `<div class="cat"><span class="label">${titulo}</span><span class="muted" style="margin-top:-4px">${sub}</span><ol>${arr.map((x, i) => `<li><span><span class="gdot" style="background:${esc(corSerie(x.m.cor))}"></span>${i === 0 && x.v > 0 ? '🏆 ' : ''}${esc(x.m.nome)}</span><span class="mono">${fmt(x)}</span></li>`).join('')}</ol></div>`;
     };
     $('rank-cats').innerHTML =
-      cat('Mais treinos', per.nome, x => x.r.treinos, x => String(x.v)) +
-      cat('Mais quilômetros', `${per.nome}, corridas lançadas à mão`, x => x.r.km, x => f1(x.v) + ' km') +
+      cat('Mais esforço', `pontos de esforço ${per.nome}`, x => x.r.esforco, x => f0(x.v)) +
+      cat('Dias ativos', per.nome, x => x.r.dias, x => String(x.v)) +
+      cat('Tempo de treino', per.nome, x => x.r.min, x => fmtHM(x.v)) +
+      cat('Mais quilômetros', `corrida, ${per.nome}`, x => x.r.km, x => f1(x.v) + ' km') +
+      cat('Mais variado', `modalidades diferentes ${per.nome}`, x => x.r.mods.size, x => String(x.v)) +
       cat('Proteína em dia', `dias com a meta batida, ${per.nome}`, x => x.r.prot, x => String(x.v)) +
-      cat('Sequência', 'semanas seguidas batendo a meta de treinos', x => seqs[x.m.user_id].n, x => `${x.v}${seqs[x.m.user_id].mais ? '+' : ''} sem.`);
+      cat('Sequência', `semanas seguidas com ${PONTOS.diasSemana}+ dias ativos`, x => seqs[x.m.user_id].n, x => `${x.v}${seqs[x.m.user_id].mais ? '+' : ''} sem.`);
     renderChartRank(ms, eu);
   }
   function renderChartRank(ms, eu) {
@@ -1651,7 +1912,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
         else if (r.id === 'metas') for (const k of Object.keys(DEF_METAS)) if (typeof r.data[k] === 'number' && r.data[k] > 0) S.metas[k] = r.data[k];
       }
     }
-    S._sess = null; S.tForm = null; S.growth = null; S.fichaGrupo = null; S.histGrupo = 'todos'; S.histAll = false; S.runMes = 'todos';
+    S._sess = null; S._cdia = null; S.tForm = null; S.growth = null; S.fichaGrupo = null; S.histGrupo = 'todos'; S.histAll = false; S.runMes = 'todos'; S.ativMod = 'todas'; S.ativTodas = false;
     S.foodDate = todayIso(); S.diaSel = todayIso(); S.calMes = todayIso().slice(0, 7);
     document.body.classList.add('modo-amigo');
     $('amigo-bar').hidden = false; $('amigo-nome').textContent = m.nome;
@@ -1740,8 +2001,88 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
   });
 
   /* ---------- janela genérica ---------- */
-  function abrirModal(titulo, html) { $('gm-title').textContent = titulo; $('gm-body').innerHTML = html; $('g-modal').hidden = false; document.body.style.overflow = 'hidden'; $('g-modal').querySelector('.modal-card').focus(); }
-  function fecharModal() { $('g-modal').hidden = true; $('gm-body').innerHTML = ''; document.body.style.overflow = ''; S.restore = null; }
+  function abrirModal(titulo, html) { $('g-modal').querySelector('.modal-card').classList.remove('wide'); $('gm-title').textContent = titulo; $('gm-body').innerHTML = html; $('g-modal').hidden = false; document.body.style.overflow = 'hidden'; $('g-modal').querySelector('.modal-card').focus(); }
+  function fecharModal() { $('g-modal').hidden = true; $('gm-body').innerHTML = ''; document.body.style.overflow = ''; S.restore = null; atvAberta = null; $('g-modal').querySelector('.modal-card').classList.remove('wide'); }
+
+  /* ---------- detalhes de uma atividade: números, pontos, batimentos, ritmo, altitude, percurso ---------- */
+  let atvAberta = null;
+  const aPe = m => ['corrida', 'caminhada', 'trilha'].includes(m);
+  async function abrirAtividade(id) {
+    const r = S.corridas.get(id); if (!r) return;
+    const M = E.mod(r.modalidade), c = infoAtiv(r);
+    const est = [], st = (lbl, v, sm) => { if (v) est.push(`<div><span>${lbl}</span><b>${v}${sm ? ` <small>${sm}</small>` : ''}</b></div>`); };
+    st('Duração', r.seg ? fmtTempo(r.seg) : '', r.seg_total && r.seg_total > r.seg + 60 ? `de ${fmtTempo(r.seg_total)}` : '');
+    st('Distância', r.km > 0 ? (r.modalidade === 'natacao' ? `${f0(r.km * 1000)} m` : `${f1(r.km)} km`) : '');
+    const rt = E.ritmoTxt(r); st(M.ritmo === 'kmh' ? 'Velocidade' : 'Ritmo', rt);
+    st('FC média', r.fc ? `${f0(r.fc)} bpm` : '');
+    st('FC máxima', r.fc_max ? `${f0(r.fc_max)} bpm` : '');
+    st('Calorias', r.kcal ? `${f0(r.kcal)} kcal` : '');
+    st('Subida', r.elev ? `${f0(r.elev)} m` : '');
+    st('Cadência', r.cad ? `${f0(aPe(r.modalidade) ? r.cad * 2 : r.cad)}` : '', aPe(r.modalidade) ? 'passos/min' : 'rpm');
+    st('Potência', r.watts ? `${f0(r.watts)} W` : '');
+    st('Vel. máxima', r.vel_max && M.dist ? `${f1(r.vel_max * 3.6)} km/h` : '');
+    st('Dificuldade', r.rpe ? `${r.rpe}/10` : '', r.rpe ? E.RPE_TXT[r.rpe].toLowerCase() : '');
+    st('Esforço Strava', r.esforco_strava ? f0(r.esforco_strava) : '');
+    st('Aparelho', r.aparelho ? esc(r.aparelho) : '');
+    const expl = c.dup ? 'Não conta: esta atividade também veio do Strava, e vale a de lá (para não contar duas vezes). Pode apagar esta.'
+      : c.junto ? `A musculação gravada no relógio e a registrada no app são o mesmo treino: conta só o que passar do treino do app (${c.carga} de carga a mais).`
+      : c.min != null && c.rpe != null ? `${E.textoCalc(c, M)}.${c.base === 'padrao' && !S.amigo ? ' Marque a dificuldade abaixo para ficar mais justo.' : ''}` : `Carga ${f0(c.carga)}.`;
+    const quem = S.amigo ? '' : `<div class="form" style="border-top:1px solid var(--line);padding-top:12px">
+        <b>Ajustar</b>
+        <label class="field"><span>Modalidade</span><select id="av-mod">${E.LISTA.map(m => `<option value="${m}" ${m === r.modalidade ? 'selected' : ''}>${esc(E.mod(m).nome)}</option>`).join('')}</select></label>
+        <div class="field"><span>Dificuldade (quanto cansou)</span><div id="av-rpe"></div></div>
+        <label class="field"><span>Observação</span><input id="av-obs" value="${esc(r.obs)}" placeholder="ex.: calor forte, joguei de zagueiro"></label>
+        <div class="btn-row"><button class="btn primary" type="button" data-act="atv-salvar" data-id="${esc(id)}">Salvar ajuste</button>${r.fonte === 'strava' ? '' : `<button class="btn" type="button" data-act="atv-editar" data-id="${esc(id)}">Editar tudo</button><button class="btn ghost" type="button" data-act="atv-apagar" data-id="${esc(id)}">Apagar</button>`}</div>
+      </div>`;
+    abrirModal(tituloAtiv(r), `<div class="atv-top">${E.selo(r.modalidade, 46)}<div class="t"><b>${esc(M.nome)}${r.modalidade === 'corrida' && r.tipo && !['Corrida', 'Outro'].includes(r.tipo) ? ` · ${esc(r.tipo)}` : ''}</b><small>${esc(cap(diaLongo(r.data)))}${r.hora ? ` · ${esc(r.hora)}` : ''}${S.amigo ? ` · ${esc(S.amigo.nome)}` : ''}</small></div>${fonteChip(r.fonte)}</div>
+      <div class="pts-box"><div class="n">${c.pts}<small>pontos</small></div><p>${esc(expl)}</p></div>
+      ${est.length ? `<div class="stats">${est.join('')}</div>` : ''}
+      ${r.obs ? `<p class="note">${esc(r.obs)}</p>` : ''}
+      <div id="atv-graf"><p class="muted"><span class="spin"></span> Carregando gráficos…</p></div>
+      ${quem}`);
+    $('g-modal').querySelector('.modal-card').classList.add('wide');
+    atvAberta = id;
+    if (!S.amigo) renderRpe('av-rpe', r.rpe, 'Sem nota: vale o batimento (se houver) ou o padrão da modalidade.');
+    let tr = null;
+    if (r.tem_trilha || r.fonte === 'strava') {
+      try { tr = S.amigo ? await H.carregarDoc(S.amigo.uid, 'trilhas', id) : (H.store && H.store.obter ? H.store.obter('trilhas', id) : null); } catch (_) { tr = null; }
+    }
+    if (atvAberta !== id || $('g-modal').hidden) return;
+    const box = $('atv-graf'); if (box) box.innerHTML = grafAtiv(r, tr, M);
+  }
+  function grafAtiv(r, tr, M) {
+    const out = [], fc = E.fcParams(S.perfil), W = Math.min(720, Math.max(300, Math.round(($('gm-body').clientWidth || 600))));
+    if (tr && Array.isArray(tr.t) && tr.t.length > 2) {
+      const x = tr.t, ok = a => Array.isArray(a) && a.length === x.length;
+      if (ok(tr.hr) && tr.hr.some(v => v > 0)) out.push(`<div class="graf"><h3>Batimentos <small>${r.fc ? `média ${f0(r.fc)}` : ''}${r.fc_max ? ` · máx. ${f0(r.fc_max)} bpm` : ''}</small></h3>${E.serieSvg({ x, y: tr.hr.map(v => v > 0 ? v : null), W, cor: 'var(--z5)', bandas: S.amigo ? null : E.bandasFc(fc), aria: 'Batimentos ao longo do treino' })}</div>`);
+      if (ok(tr.v) && tr.v.some(v => v > 0)) {
+        if (M.ritmo === 'km' || M.ritmo === '100m') {
+          const div = M.ritmo === 'km' ? 1000 : 100;
+          out.push(`<div class="graf"><h3>Ritmo <small>min/${M.ritmo === 'km' ? 'km' : '100 m'} · mais alto = mais rápido</small></h3>${E.serieSvg({ x, y: tr.v.map(v => v > 0.4 ? div / v : null), W, cor: E.corVar(r.modalidade), inv: true, robusto: true, fmt: E.ritmo, aria: 'Ritmo ao longo do treino' })}</div>`);
+        } else out.push(`<div class="graf"><h3>Velocidade <small>km/h</small></h3>${E.serieSvg({ x, y: tr.v.map(v => v != null ? v * 3.6 : null), W, cor: E.corVar(r.modalidade), robusto: true, fmt: f0, aria: 'Velocidade ao longo do treino' })}</div>`);
+      }
+      if (ok(tr.alt) && tr.alt.some(v => v != null)) { const vs = tr.alt.filter(v => v != null); if (Math.max(...vs) - Math.min(...vs) >= 3) out.push(`<div class="graf"><h3>Altitude <small>m</small></h3>${E.serieSvg({ x, y: tr.alt, W, H: 120, cor: 'var(--m-pe)', fmt: f0, aria: 'Altitude ao longo do percurso' })}</div>`); }
+      if (ok(tr.w) && tr.w.some(v => v > 0)) out.push(`<div class="graf"><h3>Potência <small>W</small></h3>${E.serieSvg({ x, y: tr.w, W, H: 120, cor: 'var(--m-forca)', robusto: true, fmt: f0, aria: 'Potência ao longo do treino' })}</div>`);
+    }
+    const z = r.zonas || (r.fc_hist ? E.zonasHist(r.fc_hist, fc) : null);
+    if (z && z.some(Boolean)) out.push(`<div class="graf"><h3>Zonas de batimento ${S.amigo ? '' : `<small>FC máx. ${fc.max}${fc.estimada ? ' (estimada pela idade)' : ''}</small>`}</h3>${E.zonasHtml(z)}</div>`);
+    if (tr && tr.mapa) { const s = E.rotaSvg(tr.mapa, E.corVar(r.modalidade)); if (s) out.push(`<div class="graf"><h3>Percurso</h3>${s}</div>`); }
+    if (tr && Array.isArray(tr.voltas) && tr.voltas.length > 1) {
+      const vs = tr.voltas.filter(v => v && v.km > 0.05);
+      const kmh = M.ritmo === 'kmh';
+      out.push(`<div class="graf"><h3>Parciais <small>por km</small></h3><div class="table-wrap"><table><thead><tr><th>Km</th>${kmh ? '<th class="n">Tempo</th><th class="n">km/h</th>' : '<th class="n">Ritmo</th>'}<th class="n">FC</th><th class="n">Subida</th></tr></thead><tbody>${vs.map((v, i) => `<tr><td class="mono">${i + 1}${v.km < 0.95 ? ` <small class="muted">(${f1(v.km)} km em ${fmtTempo(v.seg)})</small>` : ''}</td>${kmh ? `<td class="n">${fmtTempo(v.seg)}</td><td class="n">${f1(v.km / (v.seg / 3600))}</td>` : `<td class="n">${E.ritmo(v.seg / v.km)} /km</td>`}<td class="n">${v.fc ? f0(v.fc) : '—'}</td><td class="n">${v.elev != null ? (v.elev > 0 ? '+' : '') + f0(v.elev) + ' m' : '—'}</td></tr>`).join('')}</tbody></table></div></div>`);
+    }
+    if (tr && tr.descricao) out.push(`<p class="note">${esc(tr.descricao)}</p>`);
+    if (!out.length) return r.fonte === 'strava' && !r.detalhe ? '<p class="note">Os detalhes (batimentos, ritmo e percurso) ainda não vieram do Strava. Eles chegam na próxima sincronização.</p>' : '';
+    return out.join('');
+  }
+  function salvarAvaliacao(id) {
+    const r = S.corridas.get(id); if (!r || S.amigo) return;
+    const mod = E.MOD[$('av-mod').value] ? $('av-mod').value : r.modalidade, rpe = rpeVal('av-rpe');
+    const upd = { modalidade: mod, modalidade_manual: mod !== r.modalidade || r.modalidade_manual, rpe, rpe_manual: rpe != null, obs: $('av-obs').value.trim() };
+    if (mod !== 'corrida') upd.tipo = '';
+    write('corridas', id, upd, 'update').then(() => { toast('Ajuste salvo.'); fecharModal(); }, () => toast('Não salvou. Confira a conexão.'));
+  }
   $('gm-close').addEventListener('click', fecharModal);
   $('g-modal').addEventListener('click', e => { if (e.target === e.currentTarget) fecharModal(); });
 
@@ -1831,7 +2172,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
 
   /* ---------- editar corrida, alimento e pesagem (no mesmo formulário de cadastro) ---------- */
   const EDF = {
-    corridas: { form: 'f-run', status: 'r-status', salvar: 'Salvar corrida', limpar: ['r-km', 'r-tempo', 'r-fc', 'r-obs'] },
+    corridas: { form: 'f-run', status: 'r-status', salvar: 'Salvar atividade', limpar: ['r-km', 'r-tempo', 'r-fc', 'r-obs'] },
     refeicoes: { form: 'f-food', status: 'a-status', salvar: 'Adicionar', limpar: ['a-nome', 'a-qtd', 'a-kcal', 'a-prot', 'a-carb', 'a-gord'] },
     pesos: { form: 'f-peso', status: 'p-status', salvar: 'Salvar peso', limpar: ['p-peso', 'p-gord'] },
   };
@@ -1845,20 +2186,24 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
   }
   function cancelarEdicao(col, msg) {
     const c = EDF[col]; for (const id of c.limpar) $(id).value = '';
-    if (col === 'refeicoes') { $('a-mult').value = '1'; foodPreview(); } else if (col === 'corridas') runPreview();
+    if (col === 'refeicoes') { $('a-mult').value = '1'; foodPreview(); } else if (col === 'corridas') { renderRpe('r-rpe', null); runPreview(); }
     modoEdicao(col, null); $(c.status).textContent = msg || '';
+    if (col === 'corridas') renderModPick();
   }
   function abrirEdicaoReg(col, id) {
     const r = S[col].get(id), c = EDF[col]; if (!r || !c) return;
     if (col === 'corridas') {
+      if (S.tab !== 'corrida') { S.navegou = true; goTab('corrida'); }
+      S.rMod = r.modalidade; if (!MODS_FORM.includes(S.rMod)) S.rMod = 'outro';
       $('r-data').value = r.data; const sel = $('r-tipo'); sel.value = [...sel.options].some(o => o.value === r.tipo) ? r.tipo : 'Outro';
-      $('r-km').value = fIn(r.km); $('r-tempo').value = r.seg ? fmtTempo(r.seg) : ''; $('r-fc').value = fIn(r.fc); $('r-obs').value = r.obs; runPreview();
+      $('r-km').value = r.km > 0 ? fIn(r.km) : ''; $('r-tempo').value = r.seg ? fmtTempo(r.seg) : ''; $('r-fc').value = fIn(r.fc); $('r-obs').value = r.obs;
+      renderRpe('r-rpe', r.rpe); renderModPick(); runPreview();
     } else if (col === 'refeicoes') {
       $('a-ref').value = r.ref; $('a-nome').value = r.alimento; $('a-qtd').value = r.qtd; $('a-mult').value = '1';
       $('a-kcal').value = fIn(r.kcal); $('a-prot').value = fIn(r.prot); $('a-carb').value = fIn(r.carb); $('a-gord').value = fIn(r.gord); foodPreview();
     } else { $('p-data').value = r.data; $('p-peso').value = fIn(r.peso); $('p-gord').value = fIn(r.gordura); }
     modoEdicao(col, id);
-    $(c.status).textContent = col === 'corridas' ? `Editando a corrida de ${toBR(r.data)}.` : col === 'refeicoes' ? `Editando “${r.alimento}” (valores totais do item).` : `Editando a pesagem de ${toBR(r.data)}.`;
+    $(c.status).textContent = col === 'corridas' ? `Editando: ${E.mod(r.modalidade).nome} de ${toBR(r.data)}.` : col === 'refeicoes' ? `Editando “${r.alimento}” (valores totais do item).` : `Editando a pesagem de ${toBR(r.data)}.`;
     setTimeout(() => $(c.form).scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
   }
 
@@ -1933,7 +2278,13 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     else if (act === 'strava-sync') stravaSync(false);
     else if (act === 'strava-conectar') stravaConectar();
     else if (act === 'strava-trocar-app') { if (S.integ && S.integ.strava) S.integ.strava.app_proprio = false; renderConexoes(); }
-    else if (act === 'strava-desconectar') armar(b, () => H.func('strava-desconectar').then(() => carregarInteg(true)).then(() => { setCx('strava', 'Strava desconectado. As corridas já trazidas continuam aqui.'); renderConexoes(); }, e => { setCx('strava', cxMsg('Strava', e), 'bad'); renderConexoes(); }));
+    else if (act === 'strava-desconectar') armar(b, () => H.func('strava-desconectar').then(() => carregarInteg(true)).then(() => { setCx('strava', 'Strava desconectado. As atividades já trazidas continuam aqui.'); renderTab(); }, e => { setCx('strava', cxMsg('Strava', e), 'bad'); renderTab(); }));
+    else if (act === 'atv') abrirAtividade(b.dataset.id);
+    else if (act === 'ativ-todas') { S.ativTodas = !S.ativTodas; renderCorrida(); }
+    else if (act === 'mods-mais') { S.modsMais = !S.modsMais; renderModPick(); }
+    else if (act === 'atv-salvar') salvarAvaliacao(b.dataset.id);
+    else if (act === 'atv-editar') { fecharModal(); abrirEdicaoReg('corridas', b.dataset.id); }
+    else if (act === 'atv-apagar') armar(b, () => { const id = b.dataset.id; if (S.edit.corridas === id) cancelarEdicao('corridas', ''); fecharModal(); Promise.all([write('corridas', id, null, 'delete'), S.corridas.get(id) && S.corridas.get(id).tem_trilha ? write('trilhas', id, null, 'delete') : null]).then(() => toast('Apagado.')).catch(() => { }); });
     else if (act === 'notion-editar') { S.cx.notionEditar = true; renderConexoes(); }
     else if (act === 'notion-cancelar') { S.cx.notionEditar = false; renderConexoes(); }
     else if (act === 'notion-desconectar') armar(b, () => H.func('notion-desconectar').then(() => carregarInteg(true)).then(() => { setCx('notion', 'Notion desconectado. Fichas e treinos já trazidos continuam aqui.'); renderConexoes(); }, e => { setCx('notion', cxMsg('Notion', e), 'bad'); renderConexoes(); }));
@@ -1969,6 +2320,7 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
     ['r-data', 'p-data', 'md-data', 'x-data'].forEach(id => $(id).value = hoje);
     $('a-ref').innerHTML = REFS.map(([k, n]) => `<option value="${k}">${n}</option>`).join(''); $('a-ref').value = refPadrao();
     $('x-reps-wrap').classList.toggle('hidden', $('x-unid').value !== 'kg');
+    renderRpe('r-rpe', null); renderModPick();
     runPreview(); foodPreview();
     /* volta o que estava em andamento antes de a aba fechar */
     const rl = lsGet(LS_RT);
@@ -1991,13 +2343,14 @@ function slugify(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').
         if (S.amigo) return;                                  // vendo o hub de um amigo: os meus dados voltam ao sair
         const m = new Map(), pend = new Set();
         for (const d of snap.docs) if (d.exists) { try { m.set(d.id, MAPS[col](d.id, d.data() || {})); } catch (_) { } if (d.metadata && d.metadata.hasPendingWrites) pend.add(d.id); }
-        S[col] = m; S.loaded[col] = true; S.any = true; S._sess = null; clearTimeout(timer);
+        S[col] = m; S.loaded[col] = true; S.any = true; S._sess = null; S._cdia = null; clearTimeout(timer);
         if (col === 'treinos') S.tPend = pend;
         if (S.canWrite && !pending && cols.every(k => S.loaded[k])) setSave('saved', 'Dados em dia');
         rerender(); maybeAuto();
+        if (col === 'treinos' || col === 'corridas') agendarRecalculo();
       });
     }
-    db.doc('config/perfil').onSnapshot(s => { if (S.amigo) return; S.perfil = s.exists ? (s.data() || {}) : {}; rerender(); });
+    db.doc('config/perfil').onSnapshot(s => { if (S.amigo) return; S.perfil = s.exists ? (s.data() || {}) : {}; S.loaded.perfil = true; S._cdia = null; rerender(); agendarRecalculo(); });
     db.doc('config/metas').onSnapshot(s => {
       if (S.amigo) return;
       const d = s.exists ? (s.data() || {}) : {}; S.metasSalvas = s.exists; S.metas = { ...DEF_METAS };

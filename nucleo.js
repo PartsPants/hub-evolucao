@@ -191,6 +191,7 @@
         return { onSnapshot: cb => { const k = col + '/' + id; if (!docL.has(k)) docL.set(k, new Set()); docL.get(k).add(cb); emitir(col); return () => docL.get(k).delete(cb); } };
       },
       iniciar, sincronizar, flush: () => agendar(0), emitirTodos,
+      obter: (col, id) => colMap(col).get(id) || null,
       aplicarRemotoUm: row => aplicarRemoto([row], false),
       persistir: () => { gravarFila(); clearTimeout(timerCache); salvarCache(); },
       pendentes: () => fila.length,
@@ -256,7 +257,9 @@
           .subscribe();
         return () => { try { sb.removeChannel(ch); } catch (_) { } };
       },
-      async carregarAmigo(uid) { const r = await todas(() => sb.from('docs').select(COLS).eq('user_id', uid).eq('deleted', false).order('col').order('id')); if (r.erro) throw r.erro; return r.rows; },
+      /* hub de um amigo: tudo menos as séries de batimento/ritmo (pesadas), que vêm uma a uma ao abrir a atividade */
+      async carregarAmigo(uid) { const r = await todas(() => sb.from('docs').select(COLS).eq('user_id', uid).eq('deleted', false).neq('col', 'trilhas').order('col').order('id')); if (r.erro) throw r.erro; return r.rows; },
+      async carregarDoc(uid, col, id) { const { data, error } = await sb.from('docs').select('data,deleted').eq('user_id', uid).eq('col', col).eq('id', id).maybeSingle(); if (error) throw error; return data && !data.deleted ? data.data : null; },
       async membros() { const { data, error } = await sb.from('membros').select('user_id,nome,cor,compartilha,criado_em').order('criado_em'); if (error) throw error; return data; },
       async metasMembros() { const { data, error } = await sb.from('docs').select('user_id,data').eq('col', 'config').eq('id', 'metas').eq('deleted', false); if (error) throw error; return data; },
       async ranking(inicio, fim) { const { data, error } = await sb.rpc('ranking_diario', { p_inicio: inicio, p_fim: fim }); if (error) throw error; return data || []; },
@@ -321,8 +324,7 @@
     function podeVer(eu, dono, col, id, data) {
       if (dono === eu) return true;
       const m = banco.membros[dono] || {}, c = m.compartilha || {};
-      if (['treinos', 'fichas', 'testes'].includes(col)) return true;
-      if (col === 'corridas') return (data && data.fonte) !== 'strava';
+      if (['treinos', 'fichas', 'testes', 'corridas', 'trilhas'].includes(col)) return true;
       if (['refeicoes', 'agua', 'alimentos'].includes(col)) return !!c.alimentacao;
       if (['pesos', 'medidas'].includes(col)) return !!c.corpo;
       if (col === 'config') return id === 'metas' || id === 'sync' || (id === 'perfil' && !!c.corpo);
@@ -341,7 +343,8 @@
       async carregar(uid) { await abrir(); return atraso({ rows: linhas(uid) }); },
       async carregarDesde(uid) { await abrir(); return atraso({ rows: linhas(uid) }); },
       assinar() { return () => { }; },
-      async carregarAmigo(uid) { await abrir(); return atraso(linhas(uid).filter(r => podeVer(eu, uid, r.col, r.id, r.data)), 150); },
+      async carregarAmigo(uid) { await abrir(); return atraso(linhas(uid).filter(r => r.col !== 'trilhas' && podeVer(eu, uid, r.col, r.id, r.data)), 150); },
+      async carregarDoc(uid, col, id) { await abrir(); const d = ((banco.dados[uid] || {})[col] || {})[id]; return atraso(d && podeVer(eu, uid, col, id, d) ? d : null, 80); },
       async membros() { await abrir(); return atraso(Object.entries(banco.membros).map(([user_id, m]) => ({ user_id, ...m }))); },
       async metasMembros() { await abrir(); return atraso(Object.keys(banco.membros).map(u => ({ user_id: u, data: ((banco.dados[u] || {}).config || {}).metas || null })).filter(x => x.data)); },
       async ranking(inicio, fim) { await abrir(); return atraso(agregarDiario(banco, inicio, fim, eu), 120); },
@@ -365,6 +368,20 @@
     };
   }
 
+  /* carga de um registro, igual à função carga_doc do banco: a guardada pelo app ou uma estimativa simples */
+  const nnum = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
+  function cargaDoc(col, d) {
+    let c = nnum(d.carga);
+    if (c == null) {
+      const rpe = Math.min(10, Math.max(1, nnum(d.rpe) ?? 6));
+      c = minDoc(col, d) * rpe;
+    }
+    return Math.min(3000, Math.max(0, c));
+  }
+  function minDoc(col, d) {
+    if (col === 'treinos') return Math.min(nnum(d.duracao) ?? 45, 240);
+    return (nnum(d.seg) || 0) > 0 ? Math.min(d.seg / 60, 360) : (nnum(d.km) || 0) * 6;
+  }
   /* resumo diário igual ao ranking_diario do banco (usado na demonstração) */
   function agregarDiario(banco, inicio, fim, eu) {
     const out = [], num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
@@ -373,20 +390,33 @@
       const mk = num(metas.kcal) ?? 2500, mp = num(metas.prot) ?? 140, ma = num(metas.agua_ml) ?? 3000;
       const sa = !!(m.compartilha || {}).alimentacao || uid === eu, sc = !!(m.compartilha || {}).corpo || uid === eu;
       const dias = new Map(), noP = d => d && d >= inicio && d <= fim;
-      const g = d => { let x = dias.get(d); if (!x) dias.set(d, x = { gr: new Set(), nc: 0, km: 0, nr: 0, kcal: 0, prot: 0, ml: null, peso: null }); return x; };
+      const g = d => { let x = dias.get(d); if (!x) dias.set(d, x = { gr: new Map(), nc: 0, km: 0, nr: 0, kcal: 0, prot: 0, ml: null, peso: null, na: 0, carga: 0, min: 0, mods: new Set() }); return x; };
       const tr = cols.treinos || {};
       const enviados = Object.values(tr).filter(t => t.fonte !== 'notion' && t.notion_url).map(t => String(t.notion_url).replace(/-/g, ''));
       for (const [id, t] of Object.entries(tr)) {
         const d = String(t.data || '').slice(0, 10); if (!noP(d)) continue;
         if (t.fonte === 'notion' && id.length > 2 && enviados.some(u => u.endsWith(id.slice(2)))) continue;
-        g(d).gr.add(t.grupo || 'Outro');
+        const gr = g(d).gr, k = t.grupo || 'Outro', o = gr.get(k) || { app: 0, temApp: false, notion: 0, min: 0, minN: 0 };
+        if (t.fonte === 'notion') { o.notion = Math.max(o.notion, cargaDoc('treinos', t)); o.minN = Math.max(o.minN, minDoc('treinos', t)); }
+        else { o.app += cargaDoc('treinos', t); o.temApp = true; o.min += minDoc('treinos', t); }
+        gr.set(k, o);
       }
-      for (const r of Object.values(cols.corridas || {})) { const d = String(r.data || '').slice(0, 10); if (!noP(d) || r.fonte === 'strava' || !(r.km > 0)) continue; const x = g(d); x.nc++; x.km += r.km; }
+      for (const r of Object.values(cols.corridas || {})) {
+        const d = String(r.data || '').slice(0, 10); if (!noP(d) || r.dup) continue;
+        const x = g(d), m = r.modalidade || 'corrida';
+        x.na++; x.carga += cargaDoc('corridas', r); x.min += minDoc('corridas', r); x.mods.add(m);
+        if (m === 'corrida' && r.km > 0) { x.nc++; x.km += r.km; }
+      }
       for (const r of Object.values(cols.refeicoes || {})) { const d = String(r.data || '').slice(0, 10); if (!noP(d)) continue; const x = g(d); x.nr++; x.kcal += num(r.kcal) || 0; x.prot += num(r.prot) || 0; }
       for (const [id, a] of Object.entries(cols.agua || {})) { if (!noP(id) || !(a.ml > 0)) continue; g(id).ml = a.ml; }
       for (const p of Object.values(cols.pesos || {})) { const d = String(p.data || '').slice(0, 10); if (!noP(d) || !(p.peso > 0)) continue; const x = g(d); x.peso = Math.max(x.peso ?? 0, p.peso); }
+      for (const [d, x] of dias) {
+        for (const o of x.gr.values()) { x.carga += o.temApp ? o.app : o.notion; x.min += o.temApp ? o.min : o.minN; }
+        if (x.gr.size) x.mods.add('musculacao');
+      }
       for (const [d, x] of dias) out.push({
         uid, dia: d, n_treinos: x.gr.size, n_corridas: x.nc, km: x.km,
+        carga: Math.round(x.carga), n_ativ: x.na, minutos: Math.round(x.min), modalidades: [...x.mods],
         kcal: sa && x.nr ? x.kcal : null, prot: sa && x.nr ? x.prot : null, agua_ml: sa ? x.ml : null, n_refeicoes: sa ? x.nr : null, peso: sc ? x.peso : null,
         kcal_ok: x.nr > 0 && Math.abs(x.kcal - mk) <= mk * 0.1, prot_ok: x.nr > 0 && x.prot >= mp * 0.95, agua_ok: (x.ml || 0) >= ma,
       });
@@ -394,6 +424,30 @@
     return out.sort((a, b) => a.uid.localeCompare(b.uid) || a.dia.localeCompare(b.dia));
   }
 
+  /* uma corrida "do Strava" com batimentos, ritmo, altitude, percurso e parciais (só na demonstração) */
+  function semearDetalhada(d, dia, rnd) {
+    const enc = pts => {
+      const e = v => { v = v < 0 ? ~(v << 1) : v << 1; let s = ''; while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
+      let out = '', pa = 0, pb = 0;
+      for (const [la, lo] of pts) { const a = Math.round(la * 1e5), b = Math.round(lo * 1e5); out += e(a - pa) + e(b - pb); pa = a; pb = b; }
+      return out;
+    };
+    const N = 330, t = [], hr = [], v = [], alt = [], dist = [], cad = [], hist = new Array(36).fill(0);
+    let dd = 0;
+    for (let i = 0; i < N; i++) {
+      const s = i * 10, fase = s / 3300;
+      const h = Math.round(108 + Math.min(1, fase * 5) * 42 + (fase > 0.55 && fase < 0.8 ? 18 * Math.max(0, Math.sin(s / 60)) : 0) + (rnd() - 0.5) * 6);
+      const vel = 2.9 + (fase > 0.55 && fase < 0.8 ? 0.6 * Math.max(0, Math.sin(s / 60)) : 0) + (rnd() - 0.5) * 0.2;
+      dd += vel * 10;
+      t.push(s); hr.push(h); v.push(Math.round(vel * 100) / 100); alt.push(Math.round((820 + 25 * Math.sin(fase * 6.28) + 8 * Math.sin(fase * 25)) * 10) / 10); dist.push(Math.round(dd)); cad.push(84 + Math.round(rnd() * 4));
+      hist[Math.max(0, Math.min(35, Math.floor((h - 40) / 5)))] += 10;
+    }
+    const rota = []; for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI * 2; rota.push([-15.79 + 0.012 * Math.sin(a) + 0.002 * Math.sin(a * 5), -47.88 + 0.018 * Math.cos(a)]); }
+    const voltas = []; for (let k = 0; k < 10; k++) voltas.push({ km: k === 9 ? 0.6 : 1, seg: Math.round((k === 9 ? 0.6 : 1) * (330 - k * 4 + (rnd() - 0.5) * 20)), fc: 140 + k * 2, elev: Math.round((rnd() - 0.5) * 20), v: 3 });
+    const id = 'strava-900001';
+    d.corridas[id] = { data: dia, hora: '07:10', modalidade: 'corrida', esporte: 'Run', km: Math.round(dd / 10) / 100, seg: 3300, seg_total: 3420, tipo: 'Longão', nome: 'Longão de domingo', fc: 152, fc_max: Math.max(...hr), elev: 86, kcal: 712, cad: 86, fc_hist: hist, detalhe: 1, tem_trilha: true, fonte: 'strava', strava_id: '900001', aparelho: 'Relógio de exemplo', esforco_strava: 74, obs: '' };
+    d.trilhas[id] = { t, hr, v, alt, d: dist, cad, mapa: enc(rota), voltas, descricao: 'Exemplo de atividade com todos os detalhes do Strava.' };
+  }
   /* amigos de exemplo com ~4 meses de histórico */
   function semear(banco) {
     if (banco.semeado) return;
@@ -417,7 +471,8 @@
     const hoje = new Date(); hoje.setHours(12, 0, 0, 0);
     for (const [uid, nome, cor, compartilha, p] of amigos) {
       banco.membros[uid] = { nome, cor, compartilha, criado_em: new Date(Date.now() - 120 * 864e5).toISOString() };
-      const d = banco.dados[uid] = { treinos: {}, fichas: {}, corridas: {}, refeicoes: {}, agua: {}, pesos: {}, testes: {}, config: {} };
+      const d = banco.dados[uid] = { treinos: {}, fichas: {}, corridas: {}, trilhas: {}, refeicoes: {}, agua: {}, pesos: {}, testes: {}, config: {} };
+      const esportes = { 'demo-ana': [['natacao', .12, 45, 1.8, 6], ['yoga', .1, 50, 0, 3]], 'demo-bruno': [['futebol', .18, 80, 0, 8], ['ciclismo', .12, 70, 28, 5]], 'demo-carla': [['trilha', .06, 150, 9, 6], ['funcional', .1, 40, 0, 8]] }[uid] || [];
       d.config.metas = { kcal: p.kcal, prot: p.prot, carb: Math.round(p.kcal * .5 / 4), gord: Math.round(p.kcal * .25 / 9), agua_ml: 3000, treinos_semana: p.treinos, km_semana: p.km };
       let o = 0;
       for (const g of GR) EX[g].forEach(([n, c], i) => { d.fichas[`n-${g.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')}-0${i + 1}`] = { grupo: g, nome: n, detalhe: `${c ? c + ' kg · ' : ''}3 séries de 10`, carga: c || null, series: 3, reps: 10, fav: i === 0, ordem: (GR.indexOf(g) + 1) * 100 + i + 1, fonte: 'notion' }; o++; });
@@ -432,8 +487,9 @@
         }
         if (rnd() < p.pCorrida) {
           const km = Math.round((3 + rnd() * 8) * 100) / 100, pace = 300 + rnd() * 90 - prog * 20;
-          d.corridas['r-' + uid + '-' + dia] = { data: dia, km, seg: Math.round(km * pace), tipo: km > 9 ? 'Longão' : 'Leve', fc: 140 + Math.round(rnd() * 25), fonte: 'manual', nome: '', obs: '' };
+          d.corridas['r-' + uid + '-' + dia] = { data: dia, modalidade: 'corrida', km, seg: Math.round(km * pace), tipo: km > 9 ? 'Longão' : 'Leve', fc: 140 + Math.round(rnd() * 25), rpe: 4 + Math.floor(rnd() * 4), fonte: 'manual', nome: '', obs: '' };
         }
+        for (const [m, p, min, km, rpe] of esportes) if (rnd() < p) d.corridas[`e-${uid}-${dia}-${m}`] = { data: dia, modalidade: m, seg: Math.round(min * (0.85 + rnd() * 0.3) * 60), km: km ? Math.round(km * (0.8 + rnd() * 0.4) * 100) / 100 : 0, rpe: Math.max(1, Math.min(10, rpe + Math.round(rnd() * 2 - 1))), fonte: 'manual', nome: '', obs: '' };
         if (rnd() < p.pDieta) {
           const kc = p.kcal * (0.82 + rnd() * 0.3), pr = p.prot * (0.75 + rnd() * 0.35);
           [['cafe', .25], ['almoco', .35], ['lanche', .15], ['jantar', .25]].forEach(([ref, f], i) => {
@@ -445,6 +501,7 @@
         if (dt.getDay() === 1) d.pesos['p-' + uid + '-' + dia] = { data: dia, peso: Math.round(peso * 10) / 10, gordura: null };
       }
       d.testes['x-' + uid] = { data: iso(hoje), teste: 'Flexões (máximo)', valor: 20 + Math.round(rnd() * 25), unidade: 'reps', reps: null, obs: '' };
+      if (uid === 'demo-carla') semearDetalhada(d, iso(new Date(hoje.getTime() - 864e5)), rnd);
     }
     banco.semeado = true;
   }
@@ -610,6 +667,7 @@
   Hub.metasMembros = () => backend.metasMembros();
   Hub.ranking = (i, f) => backend.ranking(i, f);
   Hub.carregarAmigo = uid => backend.carregarAmigo(uid);
+  Hub.carregarDoc = (uid, col, id) => backend.carregarDoc(uid, col, id);
 
   /* leitura de prints pela IA: reduz a imagem antes de enviar */
   async function imagemBase64(file) {

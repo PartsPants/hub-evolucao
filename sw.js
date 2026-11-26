@@ -2,9 +2,9 @@
    Guarda o "esqueleto" do site no aparelho para abrir rápido e funcionar sem internet.
    Os dados NÃO passam por aqui: eles vão direto para o Supabase (ou para a fila offline do site).
    Ao publicar uma versão nova, mude o número abaixo. */
-const VERSAO = 'hub-evolucao-v2';   /* só apaga caches que começam com "hub-evolucao" ou o antigo "hub-v1": o Hub de Vendas mora no mesmo endereço */
+const VERSAO = 'hub-evolucao-v3';   /* só apaga caches que começam com "hub-evolucao" ou o antigo "hub-v1": o Hub de Vendas mora no mesmo endereço */
 const ESQUELETO = [
-  './', './index.html', './app.js', './nucleo.js', './config.js', './manifest.webmanifest',
+  './', './index.html', './app.js', './esportes.js', './nucleo.js', './config.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js',
 ];

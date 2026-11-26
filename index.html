@@ -490,7 +490,7 @@ body.modo-amigo .amigo-oculto { display: block; }
 .rk .bar i { display: block; height: 100%; border-radius: 999px; }
 .rk .det { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .rk.eu { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); border-radius: 10px; }
-.cats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 @media (max-width: 940px) { .cats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .cats { grid-template-columns: minmax(0, 1fr); } }
 .cat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 8px; min-width: 0; align-content: start; }
@@ -507,6 +507,88 @@ body.modo-amigo .amigo-oculto { display: block; }
 .chart .ln-m.eu { stroke-width: 3.5; }
 .offline-chip { display: none; }
 body.offline .offline-chip { display: inline-flex; }
+
+/* ---------- esportes: cores das modalidades e das zonas de batimento ---------- */
+:root {
+  --m-forca: #2a78d6; --m-corrida: #eb6834; --m-pe: #c98500; --m-bike: #1baf7a; --m-agua: #2aa3c9;
+  --m-bola: #008300; --m-raquete: #d55181; --m-luta: #d03b3b; --m-calma: #7a5bd1; --m-outro: #7d847f;
+  --z1: #8f9ba6; --z2: #1baf7a; --z3: #d99a00; --z4: #eb6834; --z5: #d03b3b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --m-forca: #3987e5; --m-corrida: #e0703f; --m-pe: #e8ad1f; --m-bike: #22b582; --m-agua: #3bb6dc;
+    --m-bola: #3fae3f; --m-raquete: #e88fb3; --m-luta: #e05555; --m-calma: #9a80e8; --m-outro: #8b938e;
+    --z1: #7d8994; --z2: #22b582; --z3: #e8ad1f; --z4: #e0703f; --z5: #e05555;
+  }
+}
+:root[data-theme="dark"] {
+  --m-forca: #3987e5; --m-corrida: #e0703f; --m-pe: #e8ad1f; --m-bike: #22b582; --m-agua: #3bb6dc;
+  --m-bola: #3fae3f; --m-raquete: #e88fb3; --m-luta: #e05555; --m-calma: #9a80e8; --m-outro: #8b938e;
+  --z1: #7d8994; --z2: #22b582; --z3: #e8ad1f; --z4: #e0703f; --z5: #e05555;
+}
+.mic { flex: none; display: inline-grid; place-items: center; border-radius: 30%; color: var(--mc); background: color-mix(in srgb, var(--mc) 14%, transparent); }
+.mic svg { display: block; }
+.chip .mic { width: 18px !important; height: 18px !important; border-radius: 6px; margin-left: -5px; }
+.chip .mic svg { width: 13px; height: 13px; }
+.mods-ic { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+
+/* escolher a modalidade */
+.mod-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.mod-pick button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 4px 11px 4px 4px; font: 700 13px var(--font-body); cursor: pointer; }
+.mod-pick button .mic { width: 26px; height: 26px; }
+.mod-pick button .mic svg { width: 16px; height: 16px; }
+.mod-pick button:hover { background: var(--surface-2); }
+.mod-pick button[aria-checked="true"] { border-color: var(--mc); box-shadow: inset 0 0 0 1px var(--mc); background: color-mix(in srgb, var(--mc) 10%, var(--surface)); }
+.mod-pick .mais { padding: 6px 12px; color: var(--muted); }
+
+/* dificuldade de 1 a 10 */
+.rpe { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.rpe button { height: 36px; min-width: 0; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); font: 600 14px var(--font-mono); cursor: pointer; padding: 0; border-bottom: 3px solid var(--rc); }
+.rpe button:hover { background: var(--surface-2); }
+.rpe button[aria-checked="true"] { background: var(--rc); border-color: var(--rc); color: #fff; }
+.rpe-cap { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.rpe-cap b { color: var(--ink); }
+
+/* lista de atividades */
+.atvs { display: grid; gap: 2px; }
+.atv { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 6px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; border-radius: 10px; font: inherit; }
+.atv:hover { background: var(--surface-2); }
+.atv .t { min-width: 0; display: grid; gap: 2px; }
+.atv .t b { font-size: 14.5px; overflow-wrap: anywhere; }
+.atv .t small { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.atv .p { text-align: right; font: 600 17px var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.atv .p small { display: block; font: 11.5px var(--font-body); color: var(--muted); }
+.atv .p.zero { color: var(--muted); }
+
+/* detalhes de uma atividade */
+.modal-card.wide { max-width: 760px; }
+.atv-top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.atv-top .t { display: grid; gap: 2px; min-width: 0; flex: 1 1 200px; }
+.atv-top .t small { color: var(--muted); font-size: 13px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.stats div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; display: grid; gap: 1px; min-width: 0; }
+.stats span { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.stats b { font: 600 17px var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stats b small { font: 500 12px var(--font-body); color: var(--muted); }
+.pts-box { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.pts-box .n { font: 700 30px var(--font-mono); line-height: 1; }
+.pts-box .n small { display: block; font: 12px var(--font-body); color: var(--muted); text-align: center; }
+.pts-box p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+.graf { display: grid; gap: 4px; }
+.graf h3 { margin: 6px 0 0; font: 700 14px var(--font-body); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.graf h3 small { font: 500 12.5px var(--font-mono); color: var(--muted); }
+svg.serie, svg.rota { display: block; width: 100%; height: auto; }
+svg.serie .grid { stroke: var(--line); stroke-width: 1; }
+svg.serie .ax { fill: var(--muted); font: 10.5px var(--font-mono); }
+svg.rota { max-width: 420px; margin: 0 auto; background: var(--surface-2); border-radius: 12px; }
+.zonas { display: grid; gap: 8px; }
+.zbar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--surface-2); gap: 2px; }
+.zbar i { display: block; height: 100%; }
+.zleg { display: grid; gap: 3px; font-size: 13px; }
+.zleg span { display: grid; grid-template-columns: 10px auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.zleg span i { width: 10px; height: 10px; border-radius: 3px; }
+.zleg small { color: var(--muted); }
+.zleg em { font: 500 12.5px var(--font-mono); font-style: normal; color: var(--ink-2); white-space: nowrap; }
 
 </style>
 </head>
@@ -543,7 +625,7 @@ body.offline .offline-chip { display: inline-flex; }
     <a href="#painel" data-tab="painel">Painel</a>
     <a href="#ranking" data-tab="ranking">Ranking</a>
     <a href="#treinos" data-tab="treinos">Treinos</a>
-    <a href="#corrida" data-tab="corrida">Corrida</a>
+    <a href="#corrida" data-tab="corrida">Esportes</a>
     <a href="#alimentacao" data-tab="alimentacao">Alimentação</a>
     <a href="#corpo" data-tab="corpo">Corpo</a>
     <a href="#conexoes" data-tab="conexoes">Conexões</a>
@@ -564,7 +646,7 @@ body.offline .offline-chip { display: inline-flex; }
     <section class="page" id="tab-ranking" aria-label="Ranking" hidden>
       <section class="panel" aria-labelledby="h-rank">
         <div class="panel-head">
-          <div><h2 id="h-rank">Competição</h2><p class="sub" id="rank-sub">Pontos de treino, corrida e dieta de cada um.</p></div>
+          <div><h2 id="h-rank">Competição</h2><p class="sub" id="rank-sub">Pontos de esforço, constância e dieta de cada um.</p></div>
           <div class="seg" id="rank-seg" role="group" aria-label="Período">
             <button type="button" data-p="semana" aria-pressed="true">Semana</button>
             <button type="button" data-p="mes" aria-pressed="false">Mês</button>
@@ -591,8 +673,8 @@ body.offline .offline-chip { display: inline-flex; }
       <div class="kpis" id="kpis"></div>
       <div class="grid2">
         <section class="panel chart" aria-labelledby="h-const">
-          <div class="panel-head"><div><h2 id="h-const">Constância</h2><p class="sub">Treinos de musculação e corridas por semana, nas últimas 12 semanas.</p></div></div>
-          <div class="legend" aria-hidden="true"><span><i class="sq" style="background:var(--c-gym)"></i>Musculação</span><span><i class="sq" style="background:var(--c-run)"></i>Corrida</span><span><i class="dash"></i>Meta de musculação</span></div>
+          <div class="panel-head"><div><h2 id="h-const">Constância</h2><p class="sub">Treinos de musculação e de outros esportes por semana, nas últimas 12 semanas.</p></div></div>
+          <div class="legend" aria-hidden="true"><span><i class="sq" style="background:var(--c-gym)"></i>Musculação</span><span><i class="sq" style="background:var(--c-run)"></i>Outros esportes</span><span><i class="dash"></i>Meta de treinos</span></div>
           <div id="chart-const"></div>
         </section>
         <section class="panel" aria-labelledby="h-hoje">
@@ -636,6 +718,8 @@ body.offline .offline-chip { display: inline-flex; }
             </div>
             <div class="ex-list" id="t-exs"></div>
             <div class="btn-row"><button type="button" class="btn small" id="t-add">+ Adicionar exercício</button><span class="muted" id="t-count"></span></div>
+            <div class="field"><span>Dificuldade do treino</span><div id="t-rpe"></div></div>
+            <div class="calc-preview" id="t-preview"></div>
             <div class="rest" id="rest"><span class="label">Descanso</span><button type="button" class="btn small" data-rest="45">45 s</button><button type="button" class="btn small" data-rest="60">1 min</button><button type="button" class="btn small" data-rest="90">1:30</button><button type="button" class="btn small" data-rest="120">2 min</button><button type="button" class="btn small" data-rest="180">3 min</button></div>
             <label class="field"><span>Como foi?</span><input id="t-obs" placeholder="ex.: subi a carga no supino, ombro incomodou"></label>
             <div class="btn-row">
@@ -673,55 +757,71 @@ body.offline .offline-chip { display: inline-flex; }
       </section>
     </section>
 
-    <!-- CORRIDA -->
-    <section class="page" id="tab-corrida" aria-label="Corrida" hidden>
+    <!-- ESPORTES (o endereço continua #corrida) -->
+    <section class="page" id="tab-corrida" aria-label="Esportes" hidden>
       <div class="kpis" id="run-kpis"></div>
-      <div class="grid2">
-        <section class="panel chart" aria-labelledby="h-km">
-          <div class="panel-head"><div><h2 id="h-km">Quilômetros por semana</h2><p class="sub">Últimas 12 semanas, de segunda a domingo. A linha tracejada é a meta semanal.</p></div></div>
-          <div id="chart-km"></div>
-        </section>
-        <section class="panel so-meu" aria-labelledby="h-strava">
-          <div class="panel-head"><div><h2 id="h-strava">Strava · Runna</h2><p class="sub">O Runna manda as corridas para o Strava, e o site puxa de lá. Só você vê as corridas do Strava (regra do Strava).</p></div></div>
-          <div id="strava-box"></div>
-        </section>
-      </div>
       <div class="grid2">
         <section class="panel" aria-labelledby="h-runs">
           <div class="panel-head">
-            <div><h2 id="h-runs">Corridas</h2><p class="sub" id="runs-sub"></p></div>
-            <label class="field" style="min-width:150px"><span>Mês</span><select id="run-mes"></select></label>
+            <div><h2 id="h-runs">Atividades</h2><p class="sub" id="runs-sub"></p></div>
+            <div class="btn-row">
+              <label class="field" style="min-width:150px"><span>Modalidade</span><select id="ativ-mod"></select></label>
+              <label class="field" style="min-width:140px"><span>Mês</span><select id="run-mes"></select></label>
+            </div>
           </div>
           <div id="run-list"></div>
         </section>
-        <section class="panel so-meu" aria-labelledby="h-frun">
-          <div class="panel-head"><div><h2 id="h-frun">Registrar corrida</h2><p class="sub">Corridas lançadas aqui contam no ranking do grupo.</p></div></div>
-          <form class="form" id="f-run" autocomplete="off">
-            <div class="row">
-              <label class="field"><span>Data</span><input type="date" id="r-data" required></label>
-              <label class="field"><span>Tipo</span><select id="r-tipo"><option>Leve</option><option>Intervalado</option><option>Tempo</option><option>Longão</option><option>Prova</option><option>Outro</option></select></label>
-            </div>
-            <div class="row">
-              <label class="field"><span>Distância (km)</span><input class="mono" id="r-km" inputmode="decimal" placeholder="5,0" required></label>
-              <label class="field"><span>Tempo</span><input class="mono" id="r-tempo" placeholder="30:00 ou 1:05:00" required></label>
-              <label class="field"><span>FC média (bpm)</span><input class="mono" id="r-fc" inputmode="numeric"></label>
-            </div>
-            <div class="calc-preview" id="r-preview"></div>
-            <label class="field"><span>Observação</span><input id="r-obs" placeholder="ex.: treino do Runna, calor forte"></label>
-            <div class="btn-row"><button class="btn primary" type="submit">Salvar corrida</button><span class="muted" id="r-status" role="status"></span></div>
-          </form>
+        <div class="stack">
+          <section class="panel so-meu" aria-labelledby="h-frun">
+            <div class="panel-head"><div><h2 id="h-frun">Registrar atividade</h2><p class="sub">Escolha a modalidade. Tudo o que você registra conta no ranking do grupo.</p></div></div>
+            <form class="form" id="f-run" autocomplete="off">
+              <div class="mod-pick" id="r-mods" role="radiogroup" aria-label="Modalidade"></div>
+              <div class="row">
+                <label class="field"><span>Data</span><input type="date" id="r-data" required></label>
+                <label class="field"><span>Duração</span><input class="mono" id="r-tempo" placeholder="45:00 ou 1:05:00" required></label>
+                <label class="field" id="r-km-wrap"><span>Distância (km)</span><input class="mono" id="r-km" inputmode="decimal" placeholder="5,0"></label>
+              </div>
+              <div class="row">
+                <label class="field"><span>FC média (bpm, opcional)</span><input class="mono" id="r-fc" inputmode="numeric" placeholder="ex.: 145"></label>
+                <label class="field" id="r-tipo-wrap"><span>Tipo de corrida</span><select id="r-tipo"><option>Leve</option><option>Intervalado</option><option>Tempo</option><option>Longão</option><option>Prova</option><option>Outro</option></select></label>
+              </div>
+              <div class="field"><span>Dificuldade (quanto cansou)</span><div id="r-rpe"></div></div>
+              <div class="calc-preview" id="r-preview"></div>
+              <label class="field"><span>Observação</span><input id="r-obs" placeholder="ex.: pelada com os amigos, calor forte"></label>
+              <div class="btn-row"><button class="btn primary" type="submit">Salvar atividade</button><span class="muted" id="r-status" role="status"></span></div>
+            </form>
+          </section>
+          <section class="panel so-meu" aria-labelledby="h-strava">
+            <div class="panel-head"><div><h2 id="h-strava">Strava</h2><p class="sub">Traz todos os treinos do Strava (e do Runna, que manda para lá), com batimentos, ritmo e percurso.</p></div></div>
+            <div id="strava-box"></div>
+          </section>
+        </div>
+      </div>
+      <div class="grid2 even">
+        <section class="panel chart" aria-labelledby="h-esf">
+          <div class="panel-head"><div><h2 id="h-esf">Pontos de esforço por semana</h2><p class="sub">Últimas 12 semanas: musculação e outros esportes.</p></div></div>
+          <div class="legend" aria-hidden="true"><span><i class="sq" style="background:var(--c-gym)"></i>Musculação</span><span><i class="sq" style="background:var(--c-run)"></i>Outros esportes</span></div>
+          <div id="chart-esf"></div>
+        </section>
+        <section class="panel" aria-labelledby="h-mods">
+          <div class="panel-head"><div><h2 id="h-mods">Modalidades</h2><p class="sub">Últimos 90 dias: vezes, tempo e pontos de cada uma.</p></div></div>
+          <div id="mods-box"></div>
         </section>
       </div>
       <div class="grid2 even">
+        <section class="panel chart" aria-labelledby="h-km">
+          <div class="panel-head"><div><h2 id="h-km">Corrida: km por semana</h2><p class="sub">Últimas 12 semanas, de segunda a domingo. A linha tracejada é a meta semanal.</p></div></div>
+          <div id="chart-km"></div>
+        </section>
         <section class="panel chart" aria-labelledby="h-pace">
-          <div class="panel-head"><div><h2 id="h-pace">Ritmo</h2><p class="sub">Pace das últimas 20 corridas, em min/km. Quanto mais baixo, mais rápido.</p></div></div>
+          <div class="panel-head"><div><h2 id="h-pace">Corrida: ritmo</h2><p class="sub">Pace das últimas 20 corridas, em min/km. Quanto mais baixo, mais rápido.</p></div></div>
           <div id="chart-pace"></div>
         </section>
-        <section class="panel" aria-labelledby="h-recs">
-          <div class="panel-head"><div><h2 id="h-recs">Recordes</h2><p class="sub">Calculados a partir das corridas registradas.</p></div></div>
-          <div id="run-recs"></div>
-        </section>
       </div>
+      <section class="panel" aria-labelledby="h-recs">
+        <div class="panel-head"><div><h2 id="h-recs">Recordes de corrida</h2><p class="sub">Calculados a partir das corridas registradas e das que vieram do Strava.</p></div></div>
+        <div id="run-recs"></div>
+      </section>
     </section>
 
     <!-- ALIMENTAÇÃO -->
@@ -870,7 +970,7 @@ body.offline .offline-chip { display: inline-flex; }
         </section>
       </div>
       <section class="panel so-meu" aria-labelledby="h-perfil">
-        <div class="panel-head"><div><h2 id="h-perfil">Perfil</h2><p class="sub">Usado para o IMC e para sugerir metas de calorias e proteína.</p></div></div>
+        <div class="panel-head"><div><h2 id="h-perfil">Perfil</h2><p class="sub">Usado para o IMC, para sugerir metas e para medir o esforço pelo batimento.</p></div></div>
         <form class="form" id="f-perfil" autocomplete="off">
           <div class="row">
             <label class="field"><span>Nome</span><input id="pf-nome"></label>
@@ -882,6 +982,10 @@ body.offline .offline-chip { display: inline-flex; }
             <label class="field"><span>Objetivo</span><select id="pf-obj"><option value="massa">Ganhar massa</option><option value="gordura">Perder gordura</option><option value="manter">Manter</option><option value="desempenho">Desempenho na corrida</option></select></label>
             <label class="field"><span>Atividade no dia a dia</span><select id="pf-ativ"><option value="1.375">Leve (1–3 treinos/sem.)</option><option value="1.55">Moderada (3–5/sem.)</option><option value="1.725">Alta (6–7/sem.)</option><option value="1.2">Sedentária</option></select></label>
             <label class="field"><span>Peso meta (kg)</span><input class="mono" id="pf-meta" inputmode="decimal"></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>FC máxima (bpm)</span><input class="mono" id="pf-fcmax" inputmode="numeric" placeholder="vazio = estimar pela idade"><small id="pf-fcmax-dica"></small></label>
+            <label class="field"><span>FC de repouso (bpm)</span><input class="mono" id="pf-fcrep" inputmode="numeric" placeholder="ex.: 60"><small>Medida ao acordar, deitado.</small></label>
           </div>
           <div class="btn-row"><button class="btn primary" type="submit">Salvar perfil</button><span class="muted" id="pf-status" role="status"></span></div>
         </form>
@@ -906,7 +1010,7 @@ body.offline .offline-chip { display: inline-flex; }
           <div id="cx-notion"></div>
         </section>
         <section class="panel" aria-labelledby="h-cxs">
-          <div class="panel-head"><div><h2 id="h-cxs">Strava · Runna</h2><p class="sub">Corridas do Runna chegam pelo Strava.</p></div></div>
+          <div class="panel-head"><div><h2 id="h-cxs">Strava · Runna</h2><p class="sub">Todos os treinos do Strava, com batimentos. O Runna manda as corridas para lá.</p></div></div>
           <div id="cx-strava"></div>
         </section>
       </div>
@@ -949,6 +1053,7 @@ body.offline .offline-chip { display: inline-flex; }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="nucleo.js"></script>
+<script src="esportes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
